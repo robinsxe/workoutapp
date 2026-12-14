@@ -18,9 +18,11 @@ import {
 import { createIdbStore } from '../store/idb';
 import type { ExportFile } from '../store/transfer';
 import { DEFAULT_SETTINGS, type SessionLog, type Settings as SettingsData, type Store } from '../store/types';
+import { ArmButton } from './ArmButton';
 import { sessionChanged } from './display';
 import { History } from './History';
 import { Home } from './Home';
+import { canWrite, type LoadState } from './load';
 import { LogEntry } from './LogEntry';
 import { Prep } from './Prep';
 import { Run } from './Run';
@@ -38,7 +40,7 @@ function freshSettings(): SettingsData {
 }
 
 export function App(): JSX.Element {
-  const [loaded, setLoaded] = useState<boolean>(false);
+  const [loadState, setLoadState] = useState<LoadState>('loading');
   const [settings, setSettingsState] = useState<SettingsData>(freshSettings);
   const [logs, setLogs] = useState<SessionLog[]>([]);
   const [active, setActiveState] = useState<ActiveSession | null>(null);
@@ -46,33 +48,43 @@ export function App(): JSX.Element {
   const [view, setView] = useState<View>('home');
   const [saveFailed, setSaveFailed] = useState<boolean>(false);
   const activeRef = useRef<ActiveSession | null>(null);
+  const loadRef = useRef<LoadState>('loading');
 
-  const guard = (pending: Promise<void>): void => {
-    pending.catch(() => setSaveFailed(true));
+  const enterLoadState = (next: LoadState): void => {
+    loadRef.current = next;
+    setLoadState(next);
+  };
+
+  const persist = (write: () => Promise<void>): void => {
+    if (!canWrite(loadRef.current)) return;
+    write().catch(() => setSaveFailed(true));
   };
 
   const updateActive = (next: ActiveSession | null): void => {
     activeRef.current = next;
     setActiveState(next);
-    guard(store.setActive(next));
+    persist(() => store.setActive(next));
   };
 
   const saveSettings = (next: SettingsData): void => {
     setSettingsState(next);
-    guard(store.setSettings(next));
+    persist(() => store.setSettings(next));
   };
 
-  useEffect(() => {
+  const load = (): void => {
+    enterLoadState('loading');
     Promise.all([store.getSettings(), store.getLogs(), store.getActive<ActiveSession>()])
       .then(([s, l, a]: [SettingsData, SessionLog[], ActiveSession | null]) => {
         setSettingsState(s);
         setLogs(l);
         activeRef.current = a;
         setActiveState(a);
+        enterLoadState('ready');
       })
-      .catch(() => setSaveFailed(true))
-      .finally(() => setLoaded(true));
-  }, []);
+      .catch(() => enterLoadState('failed'));
+  };
+
+  useEffect(load, []);
 
   const running: boolean = active?.stage === 'block';
   useEffect(() => {
@@ -120,12 +132,17 @@ export function App(): JSX.Element {
     setLogs([...logs, log]);
     setSettingsState(nextSettings);
     setView('home');
-    guard(
+    persist(() =>
       store
         .putLog(log)
         .then(() => store.setSettings(nextSettings))
         .then(() => store.setActive(null)),
     );
+  };
+
+  const discardActive = (): void => {
+    updateActive(null);
+    setView('home');
   };
 
   const doExport = async (): Promise<string | null> => {
@@ -143,22 +160,38 @@ export function App(): JSX.Element {
   const replaceAll = (nextLogs: SessionLog[], nextSettings: SettingsData): void => {
     setLogs(nextLogs);
     setSettingsState(nextSettings);
-    guard(store.replaceAll(nextLogs, nextSettings));
+    persist(() => store.replaceAll(nextLogs, nextSettings));
   };
 
   const banner: JSX.Element | null = saveFailed ? (
     <div class="banner">Kunde inte spara. Exportera loggen från Inställningar.</div>
   ) : null;
 
-  if (!loaded) return <div class="screen">{banner}</div>;
+  if (loadState === 'loading') return <div class="app" />;
+
+  if (loadState === 'failed') {
+    return (
+      <div class="app">
+        <div class="screen">
+          <h1>Kunde inte läsa sparad data.</h1>
+          <button type="button" class="primary" onClick={load}>
+            Försök igen
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (active !== null) {
     const session: Session | undefined = content.sessions.find((s: Session) => s.id === active.sessionId);
     if (session === undefined) {
       return (
-        <div class="screen">
+        <div class="app">
           {banner}
-          <p>Passet {active.sessionId} finns inte längre i programmet.</p>
+          <div class="screen">
+            <p>Passet {active.sessionId} finns inte längre i programmet.</p>
+            <ArmButton label="Släng passet" armedLabel="Tryck igen för att slänga passet" onConfirm={discardActive} />
+          </div>
         </div>
       );
     }
@@ -178,6 +211,7 @@ export function App(): JSX.Element {
               withActive((a: ActiveSession) => setLevel(a, chainId, level));
             }}
             onBegin={() => withActive((a: ActiveSession, t: number) => startBlocks(content, a, t))}
+            onCancel={discardActive}
           />
         );
         break;
@@ -218,10 +252,10 @@ export function App(): JSX.Element {
         break;
     }
     return (
-      <>
+      <div class="app">
         {banner}
         {screen}
-      </>
+      </div>
     );
   }
 
@@ -260,9 +294,9 @@ export function App(): JSX.Element {
       break;
   }
   return (
-    <>
+    <div class="app">
       {banner}
       {screen}
-    </>
+    </div>
   );
 }
