@@ -1,0 +1,218 @@
+import { movementFor } from '../content/lookup';
+import type { Block, Content, Movement, Program, Session } from '../content/types';
+import type { BlockView } from '../engine/block';
+import type { BlockLog, Feel, SessionLog, SetLog, Settings } from '../store/types';
+import { parseCount, parseKg } from './parse';
+
+export type PhaseKey = 'countdown' | 'work' | 'rest' | 'warning' | 'done';
+
+export const FEEL_LABEL: Record<Feel, string> = { easy: 'För lätt', ok: 'Lagom', hard: 'För tungt' };
+
+function pad(n: number): string {
+  return String(n).padStart(2, '0');
+}
+
+export function formatClock(ms: number, direction: 'up' | 'down'): string {
+  const clamped: number = Math.max(ms, 0);
+  const total: number = direction === 'down' ? Math.ceil(clamped / 1000) : Math.floor(clamped / 1000);
+  return `${pad(Math.floor(total / 60))}:${pad(total % 60)}`;
+}
+
+export function sessionChanged(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a) !== JSON.stringify(b);
+}
+
+export function phaseKey(view: BlockView): PhaseKey {
+  return view.warning ? 'warning' : view.phase;
+}
+
+export function formatKg(kg: number): string {
+  return String(kg).replace('.', ',');
+}
+
+function movementById(content: Content, id: string): Movement | null {
+  return content.movements.find((m: Movement) => m.id === id) ?? null;
+}
+
+export function currentMovement(content: Content, block: Block, levels: Record<string, number>, itemIndex: number): Movement | null {
+  if (block.kind === 'strength') return movementById(content, block.movementId);
+  if (block.kind === 'warmup') {
+    const item = block.items[itemIndex];
+    return item === undefined ? null : movementById(content, item.movementId);
+  }
+  const item = block.items[itemIndex];
+  return item === undefined ? null : movementFor(content, item.chainId, levels[item.chainId] ?? 0);
+}
+
+export function blockTitle(content: Content, session: Session, blockIndex: number): string {
+  const block: Block | undefined = session.blocks[blockIndex];
+  if (block === undefined) return '';
+  const wod: number = session.blocks
+    .slice(0, blockIndex + 1)
+    .filter((b: Block) => b.kind !== 'warmup' && b.kind !== 'strength').length;
+  switch (block.kind) {
+    case 'warmup':
+      return 'Uppvärmning';
+    case 'strength': {
+      const name: string = movementById(content, block.movementId)?.name ?? block.movementId;
+      return `Styrka · ${name} ${String(block.sets)} × ${String(block.reps)}${block.calibrate ? ' · startmätning' : ''}`;
+    }
+    case 'amrap':
+      return `WOD ${String(wod)} · AMRAP ${String(block.minutes)} min`;
+    case 'fortime':
+      return `WOD ${String(wod)} · ${String(block.rounds)} varv på tid, maxtid ${String(block.capMinutes)} min`;
+    case 'emom':
+      return `WOD ${String(wod)} · EMOM ${String(block.minutes)} min`;
+    case 'interval':
+      return `WOD ${String(wod)} · Intervall ${String(block.rounds)} × ${String(block.workSec)} s arbete / ${String(block.restSec)} s vila`;
+  }
+}
+
+export function itemLines(content: Content, block: Block, levels: Record<string, number>): string[] {
+  if (block.kind === 'strength') return [];
+  if (block.kind === 'warmup') return block.items.map((item) => item.text);
+  return block.items.map(
+    (item) => `${String(item.reps)} ${movementFor(content, item.chainId, levels[item.chainId] ?? 0).name}`,
+  );
+}
+
+export function tapPrompt(block: Block, view: BlockView): string | null {
+  if (view.phase === 'countdown' || view.phase === 'done') return null;
+  switch (block.kind) {
+    case 'amrap':
+    case 'fortime':
+      return 'Tryck var som helst: nästa rörelse';
+    case 'warmup':
+      return 'Tryck var som helst: nästa övning';
+    case 'strength':
+      return view.phase === 'work' ? 'Tryck var som helst: setet klart' : 'Tryck var som helst: börja nästa set';
+    default:
+      return null;
+  }
+}
+
+function ordinal(index: number, count: number): string {
+  return `${String(Math.min(index + 1, count))} av ${String(count)}`;
+}
+
+export function progressText(block: Block, view: BlockView): string {
+  if (view.phase === 'countdown') return 'Gör dig redo';
+  if (view.phase === 'done') return 'Klart';
+  switch (block.kind) {
+    case 'warmup':
+      return `Övning ${ordinal(view.itemIndex, block.items.length)}`;
+    case 'strength':
+      return view.phase === 'rest' ? `Vila · nästa set ${ordinal(view.round, block.sets)}` : `Set ${ordinal(view.round, block.sets)}`;
+    case 'amrap':
+      return `Varv ${String(view.round + 1)}`;
+    case 'fortime':
+      return `Varv ${ordinal(view.round, block.rounds)}`;
+    case 'emom':
+      return `Minut ${ordinal(view.round, block.minutes)}`;
+    case 'interval':
+      return `Runda ${ordinal(view.round, block.rounds)} · ${view.phase === 'rest' ? 'vila' : 'arbete'}`;
+  }
+}
+
+export function clockCaption(block: Block, view: BlockView): string {
+  if (view.phase === 'countdown') return 'till start';
+  if (view.phase === 'done') return 'klart';
+  switch (block.kind) {
+    case 'warmup':
+      return 'tid';
+    case 'strength':
+      return view.phase === 'rest' ? 'vila kvar' : 'set pågår';
+    case 'amrap':
+      return `kvar av ${formatClock(block.minutes * 60_000, 'down')}`;
+    case 'fortime':
+      return `maxtid ${formatClock(block.capMinutes * 60_000, 'down')}`;
+    case 'emom':
+      return 'kvar av minuten';
+    case 'interval':
+      return view.phase === 'rest' ? 'vila kvar' : 'arbete kvar';
+  }
+}
+
+export function suggestedSessionId(program: Program, settings: Settings): string | undefined {
+  return program.sessionIds[settings.pointer] ?? program.sessionIds[0];
+}
+
+export function sessionMovementNames(content: Content, session: Session, levels: Record<string, number>): string[] {
+  const names: string[] = [];
+  for (const block of session.blocks) {
+    if (block.kind === 'warmup') continue;
+    const movements: (Movement | null)[] =
+      block.kind === 'strength'
+        ? [movementById(content, block.movementId)]
+        : block.items.map((item) => movementFor(content, item.chainId, levels[item.chainId] ?? 0));
+    for (const m of movements) {
+      if (m !== null && !names.includes(m.name)) names.push(m.name);
+    }
+  }
+  return names;
+}
+
+export function buildSets(rows: { weight: string; reps: string }[]): { sets: SetLog[]; invalid: boolean[] } {
+  const sets: SetLog[] = [];
+  const invalid: boolean[] = rows.map((row) => {
+    const weightKg: number | null = parseKg(row.weight);
+    const reps: number | null = parseCount(row.reps);
+    if (weightKg === null || reps === null) return true;
+    sets.push({ weightKg, reps });
+    return false;
+  });
+  return { sets, invalid };
+}
+
+function roundsText(rounds: number, extraItems: number): string {
+  if (extraItems === 0) return `${String(rounds)} varv`;
+  return `${String(rounds)} varv + ${String(extraItems)} ${extraItems === 1 ? 'rörelse' : 'rörelser'}`;
+}
+
+export function blockResultText(b: BlockLog): string {
+  switch (b.kind) {
+    case 'strength': {
+      const sets: SetLog[] = b.sets ?? [];
+      if (sets.length === 0) return 'inga set loggade';
+      return sets.map((s: SetLog) => `${formatKg(s.weightKg)} kg × ${String(s.reps)}`).join(', ');
+    }
+    case 'amrap': {
+      const base: string = roundsText(b.rounds ?? 0, b.extraItems ?? 0);
+      return b.extraReps === undefined ? base : `${base} + ${String(b.extraReps)} reps`;
+    }
+    case 'fortime': {
+      const time: string = formatClock(b.timeMs ?? 0, 'up');
+      return b.capped === true ? `maxtid ${time}, ${roundsText(b.rounds ?? 0, b.extraItems ?? 0)}` : time;
+    }
+    default:
+      return 'genomfört';
+  }
+}
+
+export interface WeightSeries {
+  movementId: string;
+  name: string;
+  entries: { endedAt: number; weightKg: number }[];
+}
+
+export function weightHistory(content: Content, logs: SessionLog[]): WeightSeries[] {
+  const ordered: SessionLog[] = [...logs].sort((a: SessionLog, b: SessionLog) => a.endedAt - b.endedAt);
+  const series: WeightSeries[] = [];
+  for (const movement of content.movements.filter((m: Movement) => m.loaded)) {
+    const entries: { endedAt: number; weightKg: number }[] = [];
+    for (const log of ordered) {
+      for (const b of log.blocks) {
+        const sets: SetLog[] = b.sets ?? [];
+        if (b.kind !== 'strength' || !b.movementIds.includes(movement.id) || sets.length === 0) continue;
+        entries.push({ endedAt: log.endedAt, weightKg: Math.max(...sets.map((s: SetLog) => s.weightKg)) });
+      }
+    }
+    if (entries.length > 0) series.push({ movementId: movement.id, name: movement.name, entries });
+  }
+  return series;
+}
+
+export function exportFileName(now: number): string {
+  const d: Date = new Date(now);
+  return `traningslogg-${String(d.getFullYear())}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.json`;
+}

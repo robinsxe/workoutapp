@@ -1,0 +1,210 @@
+import { expect, test } from 'vitest';
+import { content } from '../src/content/sessions';
+import type { Block, Session } from '../src/content/types';
+import type { BlockView } from '../src/engine/block';
+import type { BlockLog, SessionLog } from '../src/store/types';
+import {
+  blockResultText,
+  blockTitle,
+  buildSets,
+  clockCaption,
+  currentMovement,
+  exportFileName,
+  formatClock,
+  formatKg,
+  itemLines,
+  phaseKey,
+  progressText,
+  sessionChanged,
+  sessionMovementNames,
+  suggestedSessionId,
+  tapPrompt,
+  weightHistory,
+} from '../src/ui/display';
+
+function session(id: string): Session {
+  const found: Session | undefined = content.sessions.find((s: Session) => s.id === id);
+  if (found === undefined) throw new Error(id);
+  return found;
+}
+
+function block(id: string, index: number): Block {
+  const found: Block | undefined = session(id).blocks[index];
+  if (found === undefined) throw new Error(`${id}:${String(index)}`);
+  return found;
+}
+
+function view(partial: Partial<BlockView>): BlockView {
+  return { phase: 'work', clockMs: 0, clockDirection: 'up', itemIndex: 0, round: 0, setIndex: 0, warning: false, ...partial };
+}
+
+function log(endedAt: number, blocks: BlockLog[]): SessionLog {
+  return { id: `l${String(endedAt)}`, sessionId: 's1', startedAt: endedAt - 1, endedAt, finished: true, countsAsDone: true, manual: false, blocks };
+}
+
+test.each([
+  [600_000, 'down', '10:00'],
+  [462_000, 'down', '07:42'],
+  [461_001, 'down', '07:42'],
+  [999, 'down', '00:01'],
+  [0, 'down', '00:00'],
+  [-50, 'down', '00:00'],
+  [61_999, 'up', '01:01'],
+  [3_725_000, 'up', '62:05'],
+] as const)('formatClock(%d, %s) is %s', (ms: number, direction: 'up' | 'down', expected: string) => {
+  expect(formatClock(ms, direction)).toBe(expected);
+});
+
+test('sessionChanged compares serialised content, not identity', () => {
+  const a = { stage: 'block', blockState: { round: 1 } };
+  expect(sessionChanged(a, { stage: 'block', blockState: { round: 1 } })).toBe(false);
+  expect(sessionChanged(a, { stage: 'block', blockState: { round: 2 } })).toBe(true);
+  expect(sessionChanged(null, a)).toBe(true);
+});
+
+test('phaseKey lets warning win over the phase', () => {
+  expect(phaseKey(view({ phase: 'countdown' }))).toBe('countdown');
+  expect(phaseKey(view({ phase: 'work' }))).toBe('work');
+  expect(phaseKey(view({ phase: 'rest' }))).toBe('rest');
+  expect(phaseKey(view({ phase: 'done' }))).toBe('done');
+  expect(phaseKey(view({ phase: 'work', warning: true }))).toBe('warning');
+});
+
+test('currentMovement picks the movement per block kind and bounds-checks the index', () => {
+  expect(currentMovement(content, block('s1', 0), {}, 1)?.id).toBe('ring-row-high');
+  expect(currentMovement(content, block('s1', 0), {}, 2)).toBeNull();
+  expect(currentMovement(content, block('s1', 1), {}, 3)?.id).toBe('goblet-squat');
+  expect(currentMovement(content, block('s1', 2), { pull: 1 }, 1)?.id).toBe('ring-row');
+  expect(currentMovement(content, block('s1', 2), {}, 1)?.id).toBe('ring-row-high');
+  expect(currentMovement(content, block('s1', 2), {}, 2)).toBeNull();
+});
+
+test('blockTitle numbers the WODs and describes each block', () => {
+  expect(blockTitle(content, session('s1'), 0)).toBe('Uppvärmning');
+  expect(blockTitle(content, session('s1'), 1)).toBe('Styrka · Goblet squat 4 × 8 · startmätning');
+  expect(blockTitle(content, session('s1'), 2)).toBe('WOD 1 · AMRAP 10 min');
+  expect(blockTitle(content, session('s2'), 1)).toBe('WOD 1 · 4 varv på tid, maxtid 15 min');
+  expect(blockTitle(content, session('s2'), 2)).toBe('WOD 2 · EMOM 8 min');
+  expect(blockTitle(content, session('s3'), 1)).toBe('Styrka · Goblet squat 3 × 10');
+  expect(blockTitle(content, session('s3'), 2)).toBe('WOD 1 · Intervall 8 × 40 s arbete / 20 s vila');
+});
+
+test('itemLines shows warmup text and reps with movement at the chosen level', () => {
+  expect(itemLines(content, block('s1', 0), {})).toEqual(['10 långsamma knäböj', '8 lugna ring rows']);
+  expect(itemLines(content, block('s1', 2), { pull: 1 })).toEqual(['10 Air squat', '6 Ring row']);
+  expect(itemLines(content, block('s1', 1), {})).toEqual([]);
+});
+
+test('tapPrompt says what a tap does, and nothing where the clock rules', () => {
+  expect(tapPrompt(block('s1', 2), view({ phase: 'work' }))).toBe('Tryck var som helst: nästa rörelse');
+  expect(tapPrompt(block('s1', 2), view({ phase: 'countdown' }))).toBeNull();
+  expect(tapPrompt(block('s1', 0), view({ phase: 'work' }))).toBe('Tryck var som helst: nästa övning');
+  expect(tapPrompt(block('s1', 1), view({ phase: 'work' }))).toBe('Tryck var som helst: setet klart');
+  expect(tapPrompt(block('s1', 1), view({ phase: 'rest' }))).toBe('Tryck var som helst: börja nästa set');
+  expect(tapPrompt(block('s2', 2), view({ phase: 'work' }))).toBeNull();
+  expect(tapPrompt(block('s3', 2), view({ phase: 'rest' }))).toBeNull();
+  expect(tapPrompt(block('s1', 2), view({ phase: 'done' }))).toBeNull();
+});
+
+test('progressText shows where in the block the athlete is', () => {
+  expect(progressText(block('s1', 2), view({ phase: 'countdown' }))).toBe('Gör dig redo');
+  expect(progressText(block('s1', 0), view({ itemIndex: 1 }))).toBe('Övning 2 av 2');
+  expect(progressText(block('s1', 0), view({ itemIndex: 2 }))).toBe('Övning 2 av 2');
+  expect(progressText(block('s1', 1), view({ phase: 'work', round: 1 }))).toBe('Set 2 av 4');
+  expect(progressText(block('s1', 1), view({ phase: 'rest', round: 1 }))).toBe('Vila · nästa set 2 av 4');
+  expect(progressText(block('s1', 2), view({ round: 2 }))).toBe('Varv 3');
+  expect(progressText(block('s2', 1), view({ round: 3 }))).toBe('Varv 4 av 4');
+  expect(progressText(block('s2', 2), view({ round: 7 }))).toBe('Minut 8 av 8');
+  expect(progressText(block('s3', 2), view({ phase: 'rest', round: 0 }))).toBe('Runda 1 av 8 · vila');
+  expect(progressText(block('s1', 2), view({ phase: 'done' }))).toBe('Klart');
+});
+
+test('clockCaption explains the digits', () => {
+  expect(clockCaption(block('s1', 2), view({ phase: 'countdown' }))).toBe('till start');
+  expect(clockCaption(block('s1', 2), view({}))).toBe('kvar av 10:00');
+  expect(clockCaption(block('s2', 1), view({}))).toBe('maxtid 15:00');
+  expect(clockCaption(block('s2', 2), view({}))).toBe('kvar av minuten');
+  expect(clockCaption(block('s3', 2), view({ phase: 'work' }))).toBe('arbete kvar');
+  expect(clockCaption(block('s3', 2), view({ phase: 'rest' }))).toBe('vila kvar');
+  expect(clockCaption(block('s1', 1), view({ phase: 'work' }))).toBe('set pågår');
+  expect(clockCaption(block('s1', 1), view({ phase: 'rest' }))).toBe('vila kvar');
+  expect(clockCaption(block('s1', 0), view({}))).toBe('tid');
+  expect(clockCaption(block('s1', 2), view({ phase: 'done' }))).toBe('klart');
+});
+
+test('suggestedSessionId falls back to the first session for a pointer out of range', () => {
+  expect(suggestedSessionId(content.program, { pointer: 1, levels: {}, lastExportAt: null })).toBe('s2');
+  expect(suggestedSessionId(content.program, { pointer: 9, levels: {}, lastExportAt: null })).toBe('s1');
+});
+
+test('sessionMovementNames lists each movement once at the given levels', () => {
+  expect(sessionMovementNames(content, session('s1'), { pull: 1 })).toEqual(['Goblet squat', 'Air squat', 'Ring row']);
+  expect(sessionMovementNames(content, session('s2'), {})).toEqual(['Burpee (steg)', 'Ring row (hög)', 'Air squat']);
+});
+
+test('buildSets drops and marks rows whose weight or reps do not parse', () => {
+  expect(
+    buildSets([
+      { weight: '42,5', reps: '8' },
+      { weight: '', reps: '8' },
+      { weight: '40', reps: 'x' },
+      { weight: '45', reps: '6' },
+    ]),
+  ).toEqual({
+    sets: [
+      { weightKg: 42.5, reps: 8 },
+      { weightKg: 45, reps: 6 },
+    ],
+    invalid: [false, true, true, false],
+  });
+});
+
+test('formatKg uses a decimal comma', () => {
+  expect(formatKg(42.5)).toBe('42,5');
+  expect(formatKg(40)).toBe('40');
+});
+
+test('blockResultText describes each kind of result', () => {
+  const base = { blockIndex: 1, feel: 'ok' as const, movementIds: [] };
+  expect(blockResultText({ ...base, kind: 'strength', sets: [{ weightKg: 40, reps: 8 }, { weightKg: 42.5, reps: 7 }] })).toBe(
+    '40 kg × 8, 42,5 kg × 7',
+  );
+  expect(blockResultText({ ...base, kind: 'strength', sets: [] })).toBe('inga set loggade');
+  expect(blockResultText({ ...base, kind: 'amrap', rounds: 3, extraItems: 1, extraReps: 4 })).toBe('3 varv + 1 rörelse + 4 reps');
+  expect(blockResultText({ ...base, kind: 'amrap', rounds: 3, extraItems: 0 })).toBe('3 varv');
+  expect(blockResultText({ ...base, kind: 'fortime', timeMs: 754_000, capped: false })).toBe('12:34');
+  expect(blockResultText({ ...base, kind: 'fortime', timeMs: 900_000, capped: true, rounds: 2, extraItems: 1 })).toBe(
+    'maxtid 15:00, 2 varv + 1 rörelse',
+  );
+  expect(blockResultText({ ...base, kind: 'emom' })).toBe('genomfört');
+});
+
+test('weightHistory lists the top weight per strength block, oldest first, per loaded movement', () => {
+  const strength = (sets: { weightKg: number; reps: number }[]): BlockLog => ({
+    blockIndex: 1,
+    kind: 'strength',
+    feel: 'ok',
+    movementIds: ['goblet-squat'],
+    sets,
+  });
+  const history = weightHistory(content, [
+    log(300, [strength([{ weightKg: 24, reps: 8 }])]),
+    log(100, [strength([{ weightKg: 16, reps: 8 }, { weightKg: 20, reps: 8 }])]),
+    log(200, [strength([])]),
+  ]);
+  expect(history).toEqual([
+    {
+      movementId: 'goblet-squat',
+      name: 'Goblet squat',
+      entries: [
+        { endedAt: 100, weightKg: 20 },
+        { endedAt: 300, weightKg: 24 },
+      ],
+    },
+  ]);
+  expect(weightHistory(content, [])).toEqual([]);
+});
+
+test('exportFileName uses the local date', () => {
+  expect(exportFileName(new Date(2026, 11, 4, 23, 30).getTime())).toBe('traningslogg-2026-12-04.json');
+});
