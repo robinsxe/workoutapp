@@ -226,7 +226,7 @@ export function weightHistory(content: Content, logs: SessionLog[]): WeightSerie
     const entries: { endedAt: number; weightKg: number }[] = [];
     for (const log of ordered) {
       for (const b of log.blocks) {
-        const sets: SetLog[] = b.sets ?? [];
+        const sets: SetLog[] = (b.sets ?? []).filter((s: SetLog) => s.reps > 0);
         if (b.kind !== 'strength' || !b.movementIds.includes(movement.id) || sets.length === 0) continue;
         entries.push({ endedAt: log.endedAt, weightKg: Math.max(...sets.map((s: SetLog) => s.weightKg)) });
       }

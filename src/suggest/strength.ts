@@ -8,8 +8,12 @@ function roundToStep(kg: number): number {
   return Math.max(CONFIG.roundKg, steps * CONFIG.roundKg);
 }
 
+function liftedSets(block: BlockLog): SetLog[] {
+  return (block.sets ?? []).filter((s: SetLog) => s.reps > 0);
+}
+
 function blockWeight(block: BlockLog): number {
-  return Math.max(...(block.sets ?? []).map((s) => s.weightKg));
+  return Math.max(...liftedSets(block).map((s) => s.weightKg));
 }
 
 function clearedAllSets(block: BlockLog): boolean {
@@ -25,7 +29,7 @@ export function suggestWeight(movementId: string, logs: SessionLog[]): number | 
     .flatMap((log: SessionLog) => log.blocks)
     .filter(
       (b: BlockLog) =>
-        b.kind === 'strength' && b.movementIds.includes(movementId) && (b.sets?.length ?? 0) > 0,
+        b.kind === 'strength' && b.movementIds.includes(movementId) && liftedSets(b).length > 0,
     );
   const latest: BlockLog | undefined = blocks[blocks.length - 1];
   if (latest === undefined) return null;

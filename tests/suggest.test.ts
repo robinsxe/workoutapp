@@ -152,6 +152,36 @@ describe('suggestWeight', () => {
     expect(suggestWeight('squat', [strengthLog(1, 40, [5, 5], 5)])).toBe(42.5);
   });
 
+  test('startmätning: ett set med 0 reps styr inte vikten', () => {
+    const block: BlockLog = {
+      ...strengthBlock(0, [], 5, true),
+      sets: [
+        { weightKg: 50, reps: 0 },
+        { weightKg: 40, reps: 5 },
+      ],
+    };
+    expect(suggestWeight('squat', [session(1, [block])])).toBe(35);
+  });
+
+  test('ett tyngre set med 0 reps ger missat block och den lättare vikten igen', () => {
+    const block: BlockLog = {
+      ...strengthBlock(0, [], 5),
+      targetSets: 3,
+      sets: [
+        { weightKg: 50, reps: 0 },
+        { weightKg: 40, reps: 5 },
+        { weightKg: 40, reps: 5 },
+      ],
+    };
+    expect(suggestWeight('squat', [session(1, [block])])).toBe(40);
+  });
+
+  test('block med bara 0-repsset hoppas över till förmån för föregående block', () => {
+    const failed: BlockLog = { ...strengthBlock(0, [], 5), sets: [{ weightKg: 50, reps: 0 }] };
+    expect(suggestWeight('squat', [strengthLog(1, 40, [5, 5, 5], 5), session(2, [failed])])).toBe(42.5);
+    expect(suggestWeight('squat', [session(1, [failed])])).toBeNull();
+  });
+
   test('startmätning räknas aldrig som miss eller succé', () => {
     const logs: SessionLog[] = [
       strengthLog(1, 40, [5, 5, 5], 5),

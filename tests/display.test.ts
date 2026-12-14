@@ -235,6 +235,11 @@ test('weightHistory lists the top weight per strength block, oldest first, per l
     },
   ]);
   expect(weightHistory(content, [])).toEqual([]);
+  const withMisses = weightHistory(content, [
+    log(100, [strength([{ weightKg: 30, reps: 0 }, { weightKg: 24, reps: 8 }])]),
+    log(200, [strength([{ weightKg: 30, reps: 0 }])]),
+  ]);
+  expect(withMisses).toEqual([{ movementId: 'goblet-squat', name: 'Goblet squat', entries: [{ endedAt: 100, weightKg: 24 }] }]);
 });
 
 test('exportReminder separates never exported from a stale export', () => {
