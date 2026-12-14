@@ -1,0 +1,57 @@
+import type { JSX } from 'preact';
+import { useState } from 'preact/hooks';
+import type { Content, Session } from '../content/types';
+import { finish, nextPointer, type ActiveSession } from '../flow/session';
+import { exportDue } from '../store/transfer';
+import type { BlockLog, Settings as SettingsData } from '../store/types';
+import { blockResultText, blockTitle, FEEL_LABEL } from './display';
+
+export function Summary(props: {
+  content: Content;
+  session: Session;
+  active: ActiveSession;
+  settings: SettingsData;
+  onDone: () => void;
+  onExport: () => Promise<string | null>;
+}): JSX.Element {
+  const { content, session, active, settings } = props;
+  const [message, setMessage] = useState<string | null>(null);
+  const now: number = Date.now();
+  const pointer: number = nextPointer(content.program, settings, finish(active, true, now));
+  const nextId: string | undefined = content.program.sessionIds[pointer];
+  const next: Session | undefined = content.sessions.find((s: Session) => s.id === nextId);
+
+  return (
+    <div class="screen summary">
+      <h1>
+        Klart · Vecka {session.week}, pass {session.number}
+      </h1>
+      <ul class="results">
+        {active.blocks.map((b: BlockLog) => (
+          <li key={b.blockIndex}>
+            <strong>{blockTitle(content, session, b.blockIndex)}</strong>
+            <span>{blockResultText(b)}</span>
+            <span class="meta">{FEEL_LABEL[b.feel]}</span>
+          </li>
+        ))}
+      </ul>
+      {next !== undefined && (
+        <p>
+          Nästa pass: vecka {next.week}, pass {next.number}
+        </p>
+      )}
+      {exportDue(settings, now) && (
+        <section class="card">
+          <p>Det har gått mer än en vecka sedan loggen exporterades.</p>
+          <button type="button" onClick={() => void props.onExport().then(setMessage)}>
+            Exportera loggen
+          </button>
+        </section>
+      )}
+      {message !== null && <p>{message}</p>}
+      <button type="button" class="primary" onClick={props.onDone}>
+        Klar
+      </button>
+    </div>
+  );
+}
