@@ -1,0 +1,43 @@
+import type { BlockLog, SessionLog } from '../store/types';
+import { CONFIG } from './config';
+
+const ROUNDING_TOLERANCE = 1e-9;
+
+function roundToStep(kg: number): number {
+  const steps: number = Math.floor(kg / CONFIG.roundKg + 0.5 + ROUNDING_TOLERANCE);
+  return Math.max(CONFIG.roundKg, steps * CONFIG.roundKg);
+}
+
+function blockWeight(block: BlockLog): number {
+  return Math.max(...(block.sets ?? []).map((s) => s.weightKg));
+}
+
+function clearedAllSets(block: BlockLog): boolean {
+  const target: number | undefined = block.targetReps;
+  return target !== undefined && (block.sets ?? []).every((s) => s.reps >= target);
+}
+
+export function suggestWeight(movementId: string, logs: SessionLog[]): number | null {
+  const blocks: BlockLog[] = [...logs]
+    .sort((a: SessionLog, b: SessionLog) => a.endedAt - b.endedAt)
+    .flatMap((log: SessionLog) => log.blocks)
+    .filter(
+      (b: BlockLog) =>
+        b.kind === 'strength' && b.movementIds.includes(movementId) && (b.sets?.length ?? 0) > 0,
+    );
+  const latest: BlockLog | undefined = blocks[blocks.length - 1];
+  if (latest === undefined) return null;
+  if (latest.calibrate === true) return roundToStep(blockWeight(latest) * CONFIG.startFactor);
+
+  const counted: BlockLog[] = blocks.filter((b: BlockLog) => b.calibrate !== true);
+  const last: BlockLog | undefined = counted[counted.length - 1];
+  if (last === undefined) return null;
+  const weight: number = blockWeight(last);
+  if (clearedAllSets(last)) return roundToStep(weight + CONFIG.incrementKg);
+
+  const previous: BlockLog | undefined = counted[counted.length - 2];
+  if (previous !== undefined && !clearedAllSets(previous) && blockWeight(previous) === weight) {
+    return roundToStep(weight * CONFIG.deloadFactor);
+  }
+  return roundToStep(weight);
+}

@@ -1,0 +1,294 @@
+import { describe, expect, test } from 'vitest';
+import type { Chain } from '../src/content/types';
+import { CONFIG } from '../src/suggest/config';
+import { suggestLevel } from '../src/suggest/scaling';
+import { suggestWeight } from '../src/suggest/strength';
+import type { BlockLog, Feel, SessionLog } from '../src/store/types';
+
+let counter = 0;
+
+function reorder(logs: SessionLog[], order: number[]): SessionLog[] {
+  return order.flatMap((i: number) => logs.slice(i, i + 1));
+}
+
+function session(endedAt: number, blocks: BlockLog[]): SessionLog {
+  counter += 1;
+  return {
+    id: `log-${counter}`,
+    sessionId: 's1',
+    startedAt: endedAt - 1000,
+    endedAt,
+    finished: true,
+    countsAsDone: true,
+    manual: false,
+    blocks,
+  };
+}
+
+function strengthBlock(
+  weight: number,
+  repsPerSet: number[],
+  targetReps: number,
+  calibrate: boolean = false,
+  movementId: string = 'squat',
+): BlockLog {
+  return {
+    blockIndex: 0,
+    kind: 'strength',
+    feel: 'ok',
+    movementIds: [movementId],
+    calibrate,
+    targetReps,
+    sets: repsPerSet.map((reps: number) => ({ weightKg: weight, reps })),
+  };
+}
+
+function strengthLog(
+  endedAt: number,
+  weight: number,
+  repsPerSet: number[],
+  targetReps: number,
+  calibrate: boolean = false,
+  movementId: string = 'squat',
+): SessionLog {
+  return session(endedAt, [strengthBlock(weight, repsPerSet, targetReps, calibrate, movementId)]);
+}
+
+describe('suggestWeight', () => {
+  test('ingen historik → null', () => {
+    expect(suggestWeight('squat', [])).toBeNull();
+  });
+
+  test('startmätning 20/30/40 → 35', () => {
+    const block: BlockLog = {
+      blockIndex: 0,
+      kind: 'strength',
+      feel: 'ok',
+      movementIds: ['squat'],
+      calibrate: true,
+      targetReps: 5,
+      sets: [
+        { weightKg: 20, reps: 5 },
+        { weightKg: 30, reps: 5 },
+        { weightKg: 40, reps: 5 },
+      ],
+    };
+    expect(suggestWeight('squat', [session(1, [block])])).toBe(35);
+  });
+
+  test('klarade 3×5 på 40 → 42,5', () => {
+    expect(suggestWeight('squat', [strengthLog(1, 40, [5, 5, 5], 5)])).toBe(42.5);
+  });
+
+  test('missade på 40 → 40', () => {
+    expect(suggestWeight('squat', [strengthLog(1, 40, [5, 5, 4], 5)])).toBe(40);
+  });
+
+  test('missade två gånger på 40 → 35', () => {
+    const logs: SessionLog[] = [strengthLog(1, 40, [5, 4, 3], 5), strengthLog(2, 40, [5, 5, 4], 5)];
+    expect(suggestWeight('squat', logs)).toBe(35);
+  });
+
+  test('missade på 40, sedan på 42,5 → 42,5', () => {
+    const logs: SessionLog[] = [strengthLog(1, 40, [5, 5, 4], 5), strengthLog(2, 42.5, [5, 4, 4], 5)];
+    expect(suggestWeight('squat', logs)).toBe(42.5);
+  });
+
+  test('klarade, sedan missade på samma vikt → samma vikt', () => {
+    const logs: SessionLog[] = [strengthLog(1, 40, [5, 5, 5], 5), strengthLog(2, 40, [5, 5, 4], 5)];
+    expect(suggestWeight('squat', logs)).toBe(40);
+  });
+
+  test('andra rörelsers loggar påverkar inte', () => {
+    const logs: SessionLog[] = [
+      strengthLog(1, 40, [5, 5, 5], 5),
+      strengthLog(2, 100, [5, 5, 5], 5, false, 'deadlift'),
+    ];
+    expect(suggestWeight('squat', logs)).toBe(42.5);
+    expect(suggestWeight('press', logs)).toBeNull();
+  });
+
+  test('block som inte är styrka räknas inte', () => {
+    const amrap: BlockLog = { blockIndex: 1, kind: 'amrap', feel: 'ok', movementIds: ['squat'], rounds: 5 };
+    expect(suggestWeight('squat', [session(1, [amrap])])).toBeNull();
+  });
+
+  test('styrkelogg utan set hoppas över helt', () => {
+    const empty: BlockLog = {
+      blockIndex: 0,
+      kind: 'strength',
+      feel: 'ok',
+      movementIds: ['squat'],
+      targetReps: 5,
+      sets: [],
+    };
+    const logs: SessionLog[] = [strengthLog(1, 40, [5, 5, 5], 5), session(2, [empty])];
+    expect(suggestWeight('squat', logs)).toBe(42.5);
+    expect(suggestWeight('squat', [session(1, [empty])])).toBeNull();
+  });
+
+  test('block utan targetReps räknas som missat', () => {
+    const block: BlockLog = {
+      blockIndex: 0,
+      kind: 'strength',
+      feel: 'ok',
+      movementIds: ['squat'],
+      sets: [{ weightKg: 40, reps: 5 }],
+    };
+    expect(suggestWeight('squat', [session(1, [block])])).toBe(40);
+  });
+
+  test('startmätning räknas aldrig som miss eller succé', () => {
+    const logs: SessionLog[] = [
+      strengthLog(1, 40, [5, 5, 5], 5),
+      strengthLog(2, 80, [5, 5, 4], 5, true),
+      strengthLog(3, 40, [5, 5, 4], 5),
+    ];
+    expect(suggestWeight('squat', logs)).toBe(40);
+  });
+
+  test('två missar kring en startmätning ger fortfarande deload', () => {
+    const logs: SessionLog[] = [
+      strengthLog(1, 40, [5, 5, 4], 5),
+      strengthLog(2, 80, [5, 5, 5], 5, true),
+      strengthLog(3, 40, [5, 5, 4], 5),
+    ];
+    expect(suggestWeight('squat', logs)).toBe(35);
+  });
+
+  test('senaste startmätningen styr även efter tidigare loggar', () => {
+    const logs: SessionLog[] = [strengthLog(1, 40, [5, 5, 5], 5), strengthLog(2, 60, [5], 5, true)];
+    expect(suggestWeight('squat', logs)).toBe(50);
+  });
+
+  test('avrundar exakta halvor uppåt', () => {
+    expect(suggestWeight('squat', [strengthLog(1, 100, [5], 5, true)])).toBe(85);
+    const deload: SessionLog[] = [strengthLog(1, 37.5, [4], 5), strengthLog(2, 37.5, [4], 5)];
+    expect(suggestWeight('squat', deload)).toBe(35);
+  });
+
+  test('osorterad indata ger samma resultat som sorterad', () => {
+    const sorted: SessionLog[] = [
+      strengthLog(1, 40, [5, 4, 3], 5),
+      strengthLog(2, 40, [5, 5, 4], 5),
+      strengthLog(3, 42.5, [5, 5, 5], 5, false, 'press'),
+    ];
+    const shuffled: SessionLog[] = reorder(sorted, [1, 2, 0]);
+    expect(suggestWeight('squat', shuffled)).toBe(suggestWeight('squat', sorted));
+    expect(suggestWeight('squat', shuffled)).toBe(35);
+  });
+
+  test('muterar inte indata', () => {
+    const logs: SessionLog[] = [strengthLog(2, 40, [5, 5, 4], 5), strengthLog(1, 40, [5, 4, 3], 5)];
+    const ids: string[] = logs.map((l: SessionLog) => l.id);
+    const snapshot: string = JSON.stringify(logs);
+    suggestWeight('squat', logs);
+    expect(logs.map((l: SessionLog) => l.id)).toEqual(ids);
+    expect(JSON.stringify(logs)).toBe(snapshot);
+  });
+
+  test('aldrig under minsta avrundning', () => {
+    const tiny: SessionLog[] = [strengthLog(1, 1, [5], 5, true)];
+    expect(suggestWeight('squat', tiny)).toBe(CONFIG.roundKg);
+    expect(suggestWeight('squat', tiny)).toBeGreaterThanOrEqual(2.5);
+    const deload: SessionLog[] = [strengthLog(1, 2.5, [1], 5), strengthLog(2, 2.5, [1], 5)];
+    expect(suggestWeight('squat', deload)).toBe(2.5);
+  });
+});
+
+const chain: Chain = { id: 'pull', name: 'Pull', movementIds: ['ring-row', 'banded-pull-up', 'pull-up'] };
+
+function feelLogs(feels: Feel[], movementId: string, startAt: number = 1): SessionLog[] {
+  return feels.map((feel: Feel, i: number) =>
+    session(startAt + i, [{ blockIndex: 0, kind: 'amrap', feel, movementIds: [movementId] }]),
+  );
+}
+
+describe('suggestLevel', () => {
+  test('easy, easy → upp', () => {
+    expect(suggestLevel(chain, 0, feelLogs(['easy', 'easy'], 'ring-row'))).toEqual({ level: 1, change: 'up' });
+  });
+
+  test('ok, ok, ok → upp', () => {
+    expect(suggestLevel(chain, 0, feelLogs(['ok', 'ok', 'ok'], 'ring-row'))).toEqual({ level: 1, change: 'up' });
+  });
+
+  test('ok, ok → stanna', () => {
+    expect(suggestLevel(chain, 1, feelLogs(['ok', 'ok'], 'banded-pull-up'))).toEqual({ level: 1, change: 'stay' });
+  });
+
+  test('ok, ok, hard → stanna', () => {
+    expect(suggestLevel(chain, 1, feelLogs(['ok', 'ok', 'hard'], 'banded-pull-up'))).toEqual({
+      level: 1,
+      change: 'stay',
+    });
+  });
+
+  test('hard, hard → ner', () => {
+    expect(suggestLevel(chain, 1, feelLogs(['hard', 'hard'], 'banded-pull-up'))).toEqual({
+      level: 0,
+      change: 'down',
+    });
+  });
+
+  test('ingen historik → stanna', () => {
+    expect(suggestLevel(chain, 1, [])).toEqual({ level: 1, change: 'stay' });
+  });
+
+  test('redan högst och easy, easy → stay på samma nivå', () => {
+    expect(suggestLevel(chain, 2, feelLogs(['easy', 'easy'], 'pull-up'))).toEqual({ level: 2, change: 'stay' });
+  });
+
+  test('redan lägst och hard, hard → stay på samma nivå', () => {
+    expect(suggestLevel(chain, 0, feelLogs(['hard', 'hard'], 'ring-row'))).toEqual({ level: 0, change: 'stay' });
+  });
+
+  test('känsla från annan nivå i kedjan räknas inte', () => {
+    const logs: SessionLog[] = [
+      ...feelLogs(['easy', 'easy'], 'ring-row', 1),
+      ...feelLogs(['ok'], 'banded-pull-up', 10),
+    ];
+    expect(suggestLevel(chain, 1, logs)).toEqual({ level: 1, change: 'stay' });
+  });
+
+  test('nivåbyte nollställer följden', () => {
+    const logs: SessionLog[] = [
+      ...feelLogs(['hard', 'hard'], 'banded-pull-up', 1),
+      ...feelLogs(['ok'], 'ring-row', 10),
+    ];
+    expect(suggestLevel(chain, 0, logs)).toEqual({ level: 0, change: 'stay' });
+  });
+
+  test('två hard sist går före easy-regeln och tre-utan-hard', () => {
+    expect(suggestLevel(chain, 1, feelLogs(['easy', 'easy', 'hard', 'hard'], 'banded-pull-up'))).toEqual({
+      level: 0,
+      change: 'down',
+    });
+  });
+
+  test('block av vilken sort som helst räknas', () => {
+    const strength: BlockLog = { ...strengthBlock(40, [5], 5, false, 'ring-row'), feel: 'easy' };
+    const logs: SessionLog[] = [session(1, [strength]), session(2, [{ ...strength, feel: 'easy' }])];
+    expect(suggestLevel(chain, 0, logs)).toEqual({ level: 1, change: 'up' });
+  });
+
+  test('nivå utanför intervallet kläms', () => {
+    expect(suggestLevel(chain, 9, [])).toEqual({ level: 2, change: 'stay' });
+    expect(suggestLevel(chain, -3, [])).toEqual({ level: 0, change: 'stay' });
+    expect(suggestLevel(chain, 9, feelLogs(['hard', 'hard'], 'pull-up'))).toEqual({ level: 1, change: 'down' });
+  });
+
+  test('osorterad indata ger samma resultat som sorterad', () => {
+    const sorted: SessionLog[] = feelLogs(['hard', 'ok', 'easy', 'easy'], 'ring-row');
+    const shuffled: SessionLog[] = reorder(sorted, [2, 0, 3, 1]);
+    expect(suggestLevel(chain, 0, shuffled)).toEqual(suggestLevel(chain, 0, sorted));
+    expect(suggestLevel(chain, 0, shuffled)).toEqual({ level: 1, change: 'up' });
+  });
+
+  test('muterar inte indata', () => {
+    const logs: SessionLog[] = [...feelLogs(['easy', 'easy'], 'ring-row')].reverse();
+    const snapshot: string = JSON.stringify(logs);
+    suggestLevel(chain, 0, logs);
+    expect(JSON.stringify(logs)).toBe(snapshot);
+  });
+});
