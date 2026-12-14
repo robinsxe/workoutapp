@@ -122,5 +122,14 @@ export function createIdbStore(dbName: string = 'workoutapp'): Store {
         tx.objectStore(KV).put(settings, SETTINGS_KEY);
       });
     },
+    async finishSession(log: SessionLog, settings: Settings): Promise<void> {
+      const tx: IDBTransaction = await begin([LOGS, KV], 'readwrite');
+      await commit(tx, () => {
+        tx.objectStore(LOGS).put(log);
+        const kv: IDBObjectStore = tx.objectStore(KV);
+        kv.put(settings, SETTINGS_KEY);
+        kv.put(null, ACTIVE_KEY);
+      });
+    },
   };
 }

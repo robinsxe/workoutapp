@@ -60,6 +60,30 @@ describe('memory store', () => {
     expect(await store.getSettings()).toEqual(settings);
   });
 
+  test('finishSession sparar loggen, skriver inställningarna och tömmer det pågående passet', async () => {
+    const store = createMemoryStore();
+    await store.putLog(makeLog('old', 1));
+    await store.setActive({ step: 3 });
+    const settings: Settings = { pointer: 2, levels: { pull: 1 }, lastExportAt: 9 };
+    await store.finishSession(makeLog('new', 2), settings);
+    expect((await store.getLogs()).map((l) => l.id)).toEqual(['old', 'new']);
+    expect(await store.getSettings()).toEqual(settings);
+    expect(await store.getActive()).toBeNull();
+  });
+
+  test('finishSession som misslyckas ändrar ingenting', async () => {
+    const store = createMemoryStore();
+    await store.putLog(makeLog('old', 1));
+    await store.setActive({ step: 3 });
+    const before: Settings = { pointer: 1, levels: {}, lastExportAt: null };
+    await store.setSettings(before);
+    const unclonable = { ...makeLog('new', 2), blocks: [() => undefined] } as unknown as SessionLog;
+    await expect(store.finishSession(unclonable, { pointer: 2, levels: {}, lastExportAt: null })).rejects.toThrow();
+    expect((await store.getLogs()).map((l) => l.id)).toEqual(['old']);
+    expect(await store.getSettings()).toEqual(before);
+    expect(await store.getActive<{ step: number }>()).toEqual({ step: 3 });
+  });
+
   test('lagret delar inga objektreferenser med anroparen', async () => {
     const store = createMemoryStore();
     const log = makeLog('a', 1);

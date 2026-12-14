@@ -27,6 +27,44 @@ function isNonNegativeInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0;
 }
 
+const BLOCK_KINDS: readonly string[] = ['warmup', 'strength', 'amrap', 'fortime', 'emom', 'interval'];
+const FEELS: readonly string[] = ['easy', 'ok', 'hard'];
+
+function optional(value: unknown, check: (v: unknown) => boolean): boolean {
+  return value === undefined || check(value);
+}
+
+function isBoolean(value: unknown): boolean {
+  return typeof value === 'boolean';
+}
+
+function isValidSet(value: unknown): boolean {
+  return isRecord(value) && isFiniteNumber(value['weightKg']) && isNonNegativeInteger(value['reps']);
+}
+
+function isValidBlock(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  const movementIds: unknown = value['movementIds'];
+  const sets: unknown = value['sets'];
+  return (
+    isNonNegativeInteger(value['blockIndex']) &&
+    BLOCK_KINDS.includes(value['kind'] as string) &&
+    FEELS.includes(value['feel'] as string) &&
+    Array.isArray(movementIds) &&
+    movementIds.every((id: unknown) => typeof id === 'string') &&
+    optional(sets, (v: unknown) => Array.isArray(v) && v.every(isValidSet)) &&
+    optional(value['calibrate'], isBoolean) &&
+    optional(value['targetReps'], isNonNegativeInteger) &&
+    optional(value['targetSets'], isNonNegativeInteger) &&
+    optional(value['rounds'], isNonNegativeInteger) &&
+    optional(value['extraItems'], isNonNegativeInteger) &&
+    optional(value['extraReps'], isNonNegativeInteger) &&
+    optional(value['timeMs'], isFiniteNumber) &&
+    optional(value['capped'], isBoolean) &&
+    optional(value['skipped'], isBoolean)
+  );
+}
+
 function isValidLog(value: unknown): boolean {
   return (
     isRecord(value) &&
@@ -39,6 +77,10 @@ function isValidLog(value: unknown): boolean {
     typeof value['manual'] === 'boolean' &&
     Array.isArray(value['blocks'])
   );
+}
+
+function blocksOf(log: unknown): unknown[] {
+  return isRecord(log) && Array.isArray(log['blocks']) ? (log['blocks'] as unknown[]) : [];
 }
 
 function isValidSettings(value: unknown): boolean {
@@ -73,6 +115,9 @@ export function parseImport(text: string): { ok: true; file: ExportFile } | { ok
   if (!Array.isArray(logs) || !logs.every(isValidLog)) {
     return { ok: false, error: 'Filens träningsloggar är trasiga eller saknas' };
   }
+  if (!logs.every((log: unknown) => blocksOf(log).every(isValidBlock))) {
+    return { ok: false, error: 'Ett pass i filen har ett trasigt block' };
+  }
   const settings: unknown = data['settings'];
   if (!isValidSettings(settings)) {
     return { ok: false, error: 'Filens inställningar är trasiga eller saknas' };
@@ -88,6 +133,15 @@ export function parseImport(text: string): { ok: true; file: ExportFile } | { ok
       settings: settings as Settings,
     },
   };
+}
+
+export function importedSettings(file: ExportFile): Settings {
+  return { ...file.settings, lastExportAt: file.exportedAt };
+}
+
+export function logsForExport(stored: SessionLog[], finished: SessionLog | null): SessionLog[] {
+  if (finished === null) return stored;
+  return [...stored.filter((log: SessionLog) => log.id !== finished.id), finished];
 }
 
 export function exportDue(settings: Settings, now: number): boolean {

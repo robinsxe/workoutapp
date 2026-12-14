@@ -9,6 +9,7 @@ export interface BlockLog {
   movementIds: string[];
   calibrate?: boolean;
   targetReps?: number;
+  targetSets?: number;
   sets?: SetLog[];
   rounds?: number;
   extraItems?: number;
@@ -39,4 +40,5 @@ export interface Store {
   getSettings(): Promise<Settings>;
   setSettings(s: Settings): Promise<void>;
   replaceAll(logs: SessionLog[], settings: Settings): Promise<void>;
+  finishSession(log: SessionLog, settings: Settings): Promise<void>;
 }

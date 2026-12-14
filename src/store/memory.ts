@@ -36,5 +36,19 @@ export function createMemoryStore(): Store {
       settings = copiedSettings;
       return Promise.resolve();
     },
+    finishSession(log: SessionLog, newSettings: Settings): Promise<void> {
+      let copy: SessionLog;
+      let copiedSettings: Settings;
+      try {
+        copy = structuredClone(log);
+        copiedSettings = structuredClone(newSettings);
+      } catch (e) {
+        return Promise.reject(e instanceof Error ? e : new Error('Passet kunde inte sparas'));
+      }
+      logs.set(copy.id, copy);
+      settings = copiedSettings;
+      active = null;
+      return Promise.resolve();
+    },
   };
 }
