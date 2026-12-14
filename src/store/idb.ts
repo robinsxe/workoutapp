@@ -5,18 +5,28 @@ const KV = 'kv';
 const ACTIVE_KEY = 'active';
 const SETTINGS_KEY = 'settings';
 
+function toError(cause: unknown, fallback: string): Error {
+  return cause instanceof Error ? cause : new Error(fallback);
+}
+
 function request<T>(req: IDBRequest<T>): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     req.onsuccess = (): void => resolve(req.result);
-    req.onerror = (): void => reject(req.error);
+    req.onerror = (): void => reject(toError(req.error, 'Läsningen från databasen misslyckades'));
   });
 }
 
-function done(tx: IDBTransaction): Promise<void> {
+function write(db: IDBDatabase, stores: string[], queue: (tx: IDBTransaction) => void): Promise<void> {
   return new Promise<void>((resolve, reject) => {
+    const tx: IDBTransaction = db.transaction(stores, 'readwrite');
     tx.oncomplete = (): void => resolve();
-    tx.onerror = (): void => reject(tx.error);
-    tx.onabort = (): void => reject(tx.error ?? new Error('Transaktionen avbröts'));
+    tx.onabort = (): void => reject(toError(tx.error, 'Skrivningen till databasen avbröts'));
+    try {
+      queue(tx);
+    } catch (e) {
+      tx.abort();
+      reject(toError(e, 'Skrivningen till databasen misslyckades'));
+    }
   });
 }
 
@@ -30,9 +40,21 @@ export function createIdbStore(dbName: string = 'workoutapp'): Store {
         req.result.createObjectStore(LOGS, { keyPath: 'id' });
         req.result.createObjectStore(KV);
       };
-      req.onsuccess = (): void => resolve(req.result);
-      req.onerror = (): void => reject(req.error);
-      req.onblocked = (): void => reject(new Error('Databasen är blockerad av en annan flik'));
+      req.onsuccess = (): void => {
+        const db: IDBDatabase = req.result;
+        db.onversionchange = (): void => {
+          db.close();
+          dbPromise = null;
+        };
+        db.onclose = (): void => {
+          dbPromise = null;
+        };
+        resolve(db);
+      };
+      req.onerror = (): void => {
+        dbPromise = null;
+        reject(toError(req.error, 'Databasen kunde inte öppnas'));
+      };
     });
     return dbPromise;
   }
@@ -44,9 +66,9 @@ export function createIdbStore(dbName: string = 'workoutapp'): Store {
 
   async function writeKv(key: string, value: unknown): Promise<void> {
     const db: IDBDatabase = await open();
-    const tx: IDBTransaction = db.transaction(KV, 'readwrite');
-    tx.objectStore(KV).put(value, key);
-    await done(tx);
+    await write(db, [KV], (tx) => {
+      tx.objectStore(KV).put(value, key);
+    });
   }
 
   return {
@@ -57,9 +79,9 @@ export function createIdbStore(dbName: string = 'workoutapp'): Store {
     },
     async putLog(log: SessionLog): Promise<void> {
       const db: IDBDatabase = await open();
-      const tx: IDBTransaction = db.transaction(LOGS, 'readwrite');
-      tx.objectStore(LOGS).put(log);
-      await done(tx);
+      await write(db, [LOGS], (tx) => {
+        tx.objectStore(LOGS).put(log);
+      });
     },
     async getActive<T>(): Promise<T | null> {
       const value: unknown = await readKv(ACTIVE_KEY);
@@ -77,12 +99,12 @@ export function createIdbStore(dbName: string = 'workoutapp'): Store {
     },
     async replaceAll(logs: SessionLog[], settings: Settings): Promise<void> {
       const db: IDBDatabase = await open();
-      const tx: IDBTransaction = db.transaction([LOGS, KV], 'readwrite');
-      const logStore: IDBObjectStore = tx.objectStore(LOGS);
-      logStore.clear();
-      for (const log of logs) logStore.put(log);
-      tx.objectStore(KV).put(settings, SETTINGS_KEY);
-      await done(tx);
+      await write(db, [LOGS, KV], (tx) => {
+        const logStore: IDBObjectStore = tx.objectStore(LOGS);
+        logStore.clear();
+        for (const log of logs) logStore.put(log);
+        tx.objectStore(KV).put(settings, SETTINGS_KEY);
+      });
     },
   };
 }
