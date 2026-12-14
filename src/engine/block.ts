@@ -101,21 +101,21 @@ function settle(block: Block, state: BlockState, now: number): BlockState {
 
   const elapsed: number = now - st.phaseStartedAt;
   const duration: number = workDurationMs(block);
-  if (elapsed >= duration) {
-    return { ...st, phase: 'done', finishedAt: st.phaseStartedAt + duration, capped: block.kind === 'fortime' };
-  }
+  const finished: boolean = elapsed >= duration;
+  const position: number = finished ? duration - 1 : elapsed;
 
+  let derived: BlockState = st;
   if (block.kind === 'emom') {
-    const minute: number = Math.floor(elapsed / MINUTE_MS);
-    return { ...st, round: minute, itemIndex: minute % block.items.length };
-  }
-  if (block.kind === 'interval') {
+    const minute: number = Math.floor(position / MINUTE_MS);
+    derived = { ...st, round: minute, itemIndex: minute % block.items.length };
+  } else if (block.kind === 'interval') {
     const cycleMs: number = (block.workSec + block.restSec) * 1000;
-    const round: number = Math.floor(elapsed / cycleMs);
-    const phase: Phase = elapsed % cycleMs < block.workSec * 1000 ? 'work' : 'rest';
-    return { ...st, phase, round, itemIndex: round % block.items.length };
+    const round: number = Math.floor(position / cycleMs);
+    const phase: Phase = position % cycleMs < block.workSec * 1000 ? 'work' : 'rest';
+    derived = { ...st, phase, round, itemIndex: round % block.items.length };
   }
-  return st;
+  if (!finished) return derived;
+  return { ...derived, phase: 'done', finishedAt: st.phaseStartedAt + duration, capped: block.kind === 'fortime' };
 }
 
 function applyTap(block: Block, state: BlockState, now: number): BlockState {

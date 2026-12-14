@@ -155,6 +155,20 @@ describe('block engine', () => {
     expect(late).toEqual(many);
   });
 
+  test('emom och interval: ett sent tick förbi slutet ger samma tillstånd som punktliga tick', () => {
+    const cases: [Block, number][] = [
+      [emom, 10_000 + 600_000],
+      [interval, 10_000 + 240_000],
+    ];
+    for (const [block, endAt] of cases) {
+      let many: BlockState = startBlock(block, 0);
+      for (let t = 1_000; t <= endAt; t += 1_000) many = advance(block, many, { type: 'tick' }, t);
+      expect(many.phase).toBe('done');
+      expect(advance(block, startBlock(block, 0), { type: 'tick' }, endAt)).toEqual(many);
+      expect(advance(block, startBlock(block, 0), { type: 'tick' }, endAt + 90_000)).toEqual(many);
+    }
+  });
+
   test('interval: klart efter 8 varv', () => {
     const s: BlockState = advance(interval, startBlock(interval, 0), { type: 'tick' }, 10_000 + 240_000);
     expect(s.phase).toBe('done');
