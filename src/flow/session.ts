@@ -99,7 +99,7 @@ export function dispatch(content: Content, a: ActiveSession, event: BlockEvent, 
 export function submitLog(content: Content, a: ActiveSession, input: LogInput, now: number): ActiveSession {
   if (a.stage !== 'log' || a.blockState === null) return a;
   const block: Block = blockAt(content, a);
-  const { rounds, extraItems, timeMs, capped } = resultOf(block, a.blockState);
+  const { rounds, extraItems, timeMs, capped, skipped } = resultOf(block, a.blockState);
   const entry: BlockLog = {
     blockIndex: a.blockIndex,
     kind: block.kind,
@@ -110,6 +110,7 @@ export function submitLog(content: Content, a: ActiveSession, input: LogInput, n
   if (extraItems !== undefined) entry.extraItems = extraItems;
   if (timeMs !== undefined) entry.timeMs = timeMs;
   if (capped !== undefined) entry.capped = capped;
+  if (skipped !== undefined) entry.skipped = skipped;
   if (input.extraReps !== undefined) entry.extraReps = input.extraReps;
   if (block.kind === 'strength') {
     entry.targetReps = block.reps;

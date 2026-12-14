@@ -231,6 +231,32 @@ describe('block engine', () => {
     expect(viewBlock(amrap, s, 610_000).warning).toBe(false);
   });
 
+  test('interval 20/10: arbetet varnar sista 10 s, vilan visas som vila hela tiden', () => {
+    const s: BlockState = startBlock(interval, 0);
+    const work = (ms: number) => viewBlock(interval, s, 10_000 + ms);
+    expect(work(5_000)).toMatchObject({ phase: 'work', warning: false });
+    expect(work(9_999)).toMatchObject({ phase: 'work', warning: false });
+    expect(work(10_001)).toMatchObject({ phase: 'work', warning: true });
+    expect(work(19_999)).toMatchObject({ phase: 'work', warning: true });
+    for (const ms of [20_000, 20_001, 25_000, 29_999]) {
+      expect(work(ms)).toMatchObject({ phase: 'rest', warning: false });
+    }
+  });
+
+  test('första trycket inom 400 ms från blockets start ignoreras, efter godtas', () => {
+    expect(advance(warmup, startBlock(warmup, 1_000), { type: 'tap' }, 1_399).itemIndex).toBe(0);
+    expect(advance(warmup, startBlock(warmup, 1_000), { type: 'tap' }, 1_400).itemIndex).toBe(1);
+    expect(advance(strength, startBlock(strength, 1_000), { type: 'tap' }, 1_200).phase).toBe('work');
+    expect(advance(strength, startBlock(strength, 1_000), { type: 'tap' }, 1_400).phase).toBe('rest');
+  });
+
+  test('fortime: skip före sista varvet markeras som avbrutet, maxtid och klart gör det inte', () => {
+    const skipped: BlockState = run(fortime, [['tick', 10_000], ['tap', 40_000], ['tap', 70_000], ['tap', 100_000], ['skip', 130_000]]);
+    expect(resultOf(fortime, skipped)).toEqual({ timeMs: 120_000, capped: false, rounds: 1, extraItems: 1, skipped: true });
+    const capped: BlockState = advance(fortime, startBlock(fortime, 0), { type: 'tick' }, 310_000);
+    expect(resultOf(fortime, capped)).not.toHaveProperty('skipped');
+  });
+
   test('nedräkningen varnar inte', () => {
     const v = viewBlock(amrap, startBlock(amrap, 0), 3_000);
     expect(v).toMatchObject({ phase: 'countdown', clockMs: 7_000, clockDirection: 'down', warning: false });

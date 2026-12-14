@@ -15,6 +15,7 @@ export interface BlockLog {
   extraReps?: number;
   timeMs?: number;
   capped?: boolean;
+  skipped?: boolean;
 }
 export interface SessionLog {
   id: string;

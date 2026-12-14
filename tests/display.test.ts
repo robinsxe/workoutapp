@@ -177,6 +177,9 @@ test('blockResultText describes each kind of result', () => {
   expect(blockResultText({ ...base, kind: 'fortime', timeMs: 900_000, capped: true, rounds: 2, extraItems: 1 })).toBe(
     'maxtid 15:00, 2 varv + 1 rörelse',
   );
+  expect(blockResultText({ ...base, kind: 'fortime', timeMs: 120_000, capped: false, rounds: 1, extraItems: 1, skipped: true })).toBe(
+    'avbruten efter 1 varv',
+  );
   expect(blockResultText({ ...base, kind: 'emom' })).toBe('genomfört');
 });
 

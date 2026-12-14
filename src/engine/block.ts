@@ -43,6 +43,7 @@ export interface BlockResult {
   extraItems?: number;
   timeMs?: number;
   capped?: boolean;
+  skipped?: boolean;
   setsDone?: number;
 }
 
@@ -71,7 +72,7 @@ export function startBlock(block: Block, now: number): BlockState {
     phaseStartedAt: now,
     pausedAt: null,
     pausedMs: 0,
-    lastTapAt: null,
+    lastTapAt: now,
     itemIndex: 0,
     round: 0,
     setIndex: 0,
@@ -224,7 +225,9 @@ export function viewBlock(block: Block, state: BlockState, now: number): BlockVi
       const cycleMs: number = (block.workSec + block.restSec) * 1000;
       const within: number = elapsed % cycleMs;
       const workMs: number = block.workSec * 1000;
-      return down(within < workMs ? workMs - within : cycleMs - within);
+      const inWork: boolean = within < workMs;
+      const phaseMs: number = inWork ? workMs : cycleMs - workMs;
+      return down(inWork ? workMs - within : cycleMs - within, phaseMs > WARNING_MS);
     }
     case 'strength':
       return s.phase === 'work' ? up(elapsed) : down(block.restSec * 1000 - elapsed);
@@ -235,13 +238,16 @@ export function resultOf(block: Block, state: BlockState): BlockResult {
   switch (block.kind) {
     case 'amrap':
       return { rounds: state.round, extraItems: state.itemIndex };
-    case 'fortime':
-      return {
+    case 'fortime': {
+      const result: BlockResult = {
         timeMs: state.capped ? block.capMinutes * MINUTE_MS : (state.finishedAt ?? state.phaseStartedAt) - state.phaseStartedAt,
         capped: state.capped,
         rounds: state.round,
         extraItems: state.itemIndex,
       };
+      if (!state.capped && state.round < block.rounds) result.skipped = true;
+      return result;
+    }
     case 'strength':
       return { setsDone: state.round };
     default:

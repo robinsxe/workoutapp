@@ -182,6 +182,7 @@ export function blockResultText(b: BlockLog): string {
       return b.extraReps === undefined ? base : `${base} + ${String(b.extraReps)} reps`;
     }
     case 'fortime': {
+      if (b.skipped === true) return `avbruten efter ${String(b.rounds ?? 0)} varv`;
       const time: string = formatClock(b.timeMs ?? 0, 'up');
       return b.capped === true ? `maxtid ${time}, ${roundsText(b.rounds ?? 0, b.extraItems ?? 0)}` : time;
     }

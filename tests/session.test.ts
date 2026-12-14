@@ -62,8 +62,16 @@ const warmupLast: Session = {
     { kind: 'warmup', items: [{ movementId: 'ring-row', text: 'x' }] },
   ],
 };
+const forTime: Session = {
+  id: 'for-time',
+  week: 1,
+  number: 4,
+  plannedMinutes: 10,
+  equipment: [],
+  blocks: [{ kind: 'fortime', rounds: 3, capMinutes: 5, items: [{ chainId: 'pull', reps: 5 }] }],
+};
 const program: Program = { id: 'p', sessionIds: ['full', 'reload', 'warmup-last'] };
-const content: Content = { ...sample, sessions: [full, reload, warmupLast], program };
+const content: Content = { ...sample, sessions: [full, reload, warmupLast, forTime], program };
 const settings: Settings = { pointer: 0, levels: { pull: 1, unused: 3 }, lastExportAt: null };
 
 function deepFreeze<T>(value: T): T {
@@ -168,6 +176,14 @@ describe('passets gång', () => {
       feel: 'ok',
     });
     expect(strength).not.toHaveProperty('setsDone');
+  });
+
+  test('fortime som hoppas över före sista varvet loggas som avbrutet', () => {
+    let a: ActiveSession = startBlocks(content, beginSession(content, settings, 'for-time', 'l', 0), 0);
+    a = dispatch(content, a, { type: 'tap' }, 20_000);
+    a = dispatch(content, a, { type: 'skip' }, 30_000);
+    a = submitLog(content, a, { feel: 'ok' }, 31_000);
+    expect(a.blocks[0]).toMatchObject({ kind: 'fortime', rounds: 1, capped: false, skipped: true });
   });
 
   test('styrkelogg utan sets lagrar tom lista', () => {
