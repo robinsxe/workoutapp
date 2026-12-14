@@ -2,9 +2,9 @@ import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import type { Content, Session } from '../content/types';
 import { finish, nextPointer, type ActiveSession } from '../flow/session';
-import { exportDue } from '../store/transfer';
 import type { BlockLog, Settings as SettingsData } from '../store/types';
-import { blockResultText, blockTitle, FEEL_LABEL } from './display';
+import { ClickShield } from './ClickShield';
+import { blockResultText, blockTitle, exportReminder, FEEL_LABEL } from './display';
 
 export function Summary(props: {
   content: Content;
@@ -20,9 +20,11 @@ export function Summary(props: {
   const pointer: number = nextPointer(content.program, settings, finish(active, true, now));
   const nextId: string | undefined = content.program.sessionIds[pointer];
   const next: Session | undefined = content.sessions.find((s: Session) => s.id === nextId);
+  const reminder: string | null = exportReminder(settings, now);
 
   return (
     <div class="screen summary">
+      <ClickShield />
       <h1>
         Klart · Vecka {session.week}, pass {session.number}
       </h1>
@@ -40,9 +42,9 @@ export function Summary(props: {
           Nästa pass: vecka {next.week}, pass {next.number}
         </p>
       )}
-      {exportDue(settings, now) && (
+      {reminder !== null && (
         <section class="card">
-          <p>Det har gått mer än en vecka sedan loggen exporterades.</p>
+          <p>{reminder}</p>
           <button type="button" onClick={() => void props.onExport().then(setMessage)}>
             Exportera loggen
           </button>

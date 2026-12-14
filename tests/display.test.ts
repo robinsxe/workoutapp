@@ -10,6 +10,7 @@ import {
   clockCaption,
   currentMovement,
   exportFileName,
+  exportReminder,
   formatClock,
   formatKg,
   itemLines,
@@ -203,6 +204,16 @@ test('weightHistory lists the top weight per strength block, oldest first, per l
     },
   ]);
   expect(weightHistory(content, [])).toEqual([]);
+});
+
+test('exportReminder separates never exported from a stale export', () => {
+  const day: number = 24 * 60 * 60 * 1000;
+  const now: number = 100 * day;
+  expect(exportReminder({ pointer: 0, levels: {}, lastExportAt: null }, now)).toBe('Loggen har aldrig exporterats.');
+  expect(exportReminder({ pointer: 0, levels: {}, lastExportAt: now - 8 * day }, now)).toBe(
+    'Det har gått mer än en vecka sedan loggen exporterades.',
+  );
+  expect(exportReminder({ pointer: 0, levels: {}, lastExportAt: now - day }, now)).toBeNull();
 });
 
 test('exportFileName uses the local date', () => {

@@ -5,6 +5,7 @@ import { resultOf, type BlockResult } from '../engine/block';
 import type { ActiveSession, LogInput } from '../flow/session';
 import type { Feel, SessionLog } from '../store/types';
 import { suggestWeight } from '../suggest/strength';
+import { ClickShield } from './ClickShield';
 import { blockTitle, buildSets, currentMovement, FEEL_LABEL, formatClock, formatKg, itemLines } from './display';
 import { parseCount, parseKg } from './parse';
 
@@ -57,6 +58,7 @@ export function LogEntry(props: {
 
   return (
     <div class="screen log">
+      <ClickShield />
       <h1>{blockTitle(content, session, active.blockIndex)}</h1>
 
       {block.kind === 'strength' && (

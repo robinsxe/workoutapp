@@ -1,14 +1,12 @@
 let sentinel: WakeLockSentinel | null = null;
+let pending: Promise<boolean> | null = null;
 let wanted = false;
 
 export function wakeHeld(): boolean {
   return sentinel !== null && !sentinel.released;
 }
 
-export async function requestWake(): Promise<boolean> {
-  wanted = true;
-  if (wakeHeld()) return true;
-  if (!('wakeLock' in navigator)) return false;
+async function acquire(): Promise<boolean> {
   try {
     const lock: WakeLockSentinel = await navigator.wakeLock.request('screen');
     if (!wanted) {
@@ -20,6 +18,18 @@ export async function requestWake(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+export function requestWake(): Promise<boolean> {
+  wanted = true;
+  if (wakeHeld()) return Promise.resolve(true);
+  if (!('wakeLock' in navigator)) return Promise.resolve(false);
+  if (pending === null) {
+    pending = acquire().finally(() => {
+      pending = null;
+    });
+  }
+  return pending;
 }
 
 export function releaseWake(): void {

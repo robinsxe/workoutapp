@@ -95,13 +95,16 @@ input.invalid {
   border-width: 4px;
 }
 
+.app {
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
 .banner,
 .wake-warning {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 10;
+  flex-shrink: 0;
   padding: 16px 24px;
   background: var(--danger);
   color: #fff;
@@ -110,13 +113,20 @@ input.invalid {
 }
 
 .wake-warning {
-  position: static;
   background: #000;
   color: #fde047;
 }
 
+.click-shield {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+}
+
 .screen {
-  min-height: 100vh;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   padding: 32px 48px 64px;
   display: flex;
   flex-direction: column;
@@ -256,8 +266,8 @@ h3 {
 }
 
 .run {
-  position: fixed;
-  inset: 0;
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   background: var(--phase-work);
@@ -343,11 +353,14 @@ h3 {
   min-height: 0;
   display: grid;
   grid-template-columns: 1fr 1fr;
+  grid-template-rows: minmax(0, 1fr);
 }
 
 .run-left,
 .run-right {
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
   padding: 16px 32px;
   display: flex;
   flex-direction: column;
@@ -358,28 +371,47 @@ h3 {
   margin: 0;
 }
 
+.tap-surface * {
+  pointer-events: none;
+}
+
 .figure {
-  height: 34vh;
+  flex: 1;
+  min-height: 0;
 }
 
 .figure svg {
+  display: block;
   width: 100%;
   height: 100%;
 }
 
 .movement-name {
-  font-size: 5vh;
+  flex-shrink: 0;
+  font-size: 6.5vh;
   font-weight: 700;
 }
 
+.cue,
+.scaling {
+  flex-shrink: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 .cue {
-  font-size: 4vh;
+  font-size: 5vh;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .scaling {
   margin-top: 8px;
-  font-size: 2.8vh;
-  color: rgb(255 255 255 / 85%);
+  font-size: max(3.6vh, 24px);
+  color: #fff;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
 }
 
 .run-right {

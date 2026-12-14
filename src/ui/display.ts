@@ -1,6 +1,7 @@
 import { movementFor } from '../content/lookup';
 import type { Block, Content, Movement, Program, Session } from '../content/types';
 import type { BlockView } from '../engine/block';
+import { exportDue } from '../store/transfer';
 import type { BlockLog, Feel, SessionLog, SetLog, Settings } from '../store/types';
 import { parseCount, parseKg } from './parse';
 
@@ -210,6 +211,13 @@ export function weightHistory(content: Content, logs: SessionLog[]): WeightSerie
     if (entries.length > 0) series.push({ movementId: movement.id, name: movement.name, entries });
   }
   return series;
+}
+
+export function exportReminder(settings: Settings, now: number): string | null {
+  if (!exportDue(settings, now)) return null;
+  return settings.lastExportAt === null
+    ? 'Loggen har aldrig exporterats.'
+    : 'Det har gått mer än en vecka sedan loggen exporterades.';
 }
 
 export function exportFileName(now: number): string {
