@@ -16,13 +16,12 @@ function request<T>(req: IDBRequest<T>): Promise<T> {
   });
 }
 
-function write(db: IDBDatabase, stores: string[], queue: (tx: IDBTransaction) => void): Promise<void> {
+function commit(tx: IDBTransaction, queue: () => void): Promise<void> {
   return new Promise<void>((resolve, reject) => {
-    const tx: IDBTransaction = db.transaction(stores, 'readwrite');
     tx.oncomplete = (): void => resolve();
     tx.onabort = (): void => reject(toError(tx.error, 'Skrivningen till databasen avbröts'));
     try {
-      queue(tx);
+      queue();
     } catch (e) {
       tx.abort();
       reject(toError(e, 'Skrivningen till databasen misslyckades'));
@@ -34,52 +33,69 @@ export function createIdbStore(dbName: string = 'workoutapp'): Store {
   let dbPromise: Promise<IDBDatabase> | null = null;
 
   function open(): Promise<IDBDatabase> {
-    dbPromise ??= new Promise<IDBDatabase>((resolve, reject) => {
-      const req: IDBOpenDBRequest = indexedDB.open(dbName, 1);
-      req.onupgradeneeded = (): void => {
-        req.result.createObjectStore(LOGS, { keyPath: 'id' });
-        req.result.createObjectStore(KV);
-      };
-      req.onsuccess = (): void => {
-        const db: IDBDatabase = req.result;
-        db.onversionchange = (): void => {
-          db.close();
-          dbPromise = null;
+    if (dbPromise) return dbPromise;
+    const opening: Promise<IDBDatabase> = new Promise<IDBDatabase>((resolve, reject) => {
+      try {
+        const req: IDBOpenDBRequest = indexedDB.open(dbName, 1);
+        req.onupgradeneeded = (): void => {
+          req.result.createObjectStore(LOGS, { keyPath: 'id' });
+          req.result.createObjectStore(KV);
         };
-        db.onclose = (): void => {
-          dbPromise = null;
+        req.onsuccess = (): void => {
+          const db: IDBDatabase = req.result;
+          db.onversionchange = (): void => {
+            db.close();
+            dbPromise = null;
+          };
+          db.onclose = (): void => {
+            dbPromise = null;
+          };
+          resolve(db);
         };
-        resolve(db);
-      };
-      req.onerror = (): void => {
-        dbPromise = null;
-        reject(toError(req.error, 'Databasen kunde inte öppnas'));
-      };
+        req.onerror = (): void => reject(toError(req.error, 'Databasen kunde inte öppnas'));
+      } catch (e) {
+        reject(toError(e, 'Databasen kunde inte öppnas'));
+      }
     });
-    return dbPromise;
+    dbPromise = opening;
+    opening.catch(() => {
+      if (dbPromise === opening) dbPromise = null;
+    });
+    return opening;
+  }
+
+  async function begin(stores: string[], mode: IDBTransactionMode): Promise<IDBTransaction> {
+    const db: IDBDatabase = await open();
+    try {
+      return db.transaction(stores, mode);
+    } catch (e) {
+      if (!(e instanceof DOMException) || e.name !== 'InvalidStateError') throw e;
+      dbPromise = null;
+      return (await open()).transaction(stores, mode);
+    }
   }
 
   async function readKv(key: string): Promise<unknown> {
-    const db: IDBDatabase = await open();
-    return request<unknown>(db.transaction(KV, 'readonly').objectStore(KV).get(key));
+    const tx: IDBTransaction = await begin([KV], 'readonly');
+    return request<unknown>(tx.objectStore(KV).get(key));
   }
 
   async function writeKv(key: string, value: unknown): Promise<void> {
-    const db: IDBDatabase = await open();
-    await write(db, [KV], (tx) => {
+    const tx: IDBTransaction = await begin([KV], 'readwrite');
+    await commit(tx, () => {
       tx.objectStore(KV).put(value, key);
     });
   }
 
   return {
     async getLogs(): Promise<SessionLog[]> {
-      const db: IDBDatabase = await open();
-      const all: SessionLog[] = await request<SessionLog[]>(db.transaction(LOGS, 'readonly').objectStore(LOGS).getAll());
+      const tx: IDBTransaction = await begin([LOGS], 'readonly');
+      const all: SessionLog[] = await request<SessionLog[]>(tx.objectStore(LOGS).getAll());
       return all.sort((a, b) => a.endedAt - b.endedAt);
     },
     async putLog(log: SessionLog): Promise<void> {
-      const db: IDBDatabase = await open();
-      await write(db, [LOGS], (tx) => {
+      const tx: IDBTransaction = await begin([LOGS], 'readwrite');
+      await commit(tx, () => {
         tx.objectStore(LOGS).put(log);
       });
     },
@@ -98,8 +114,8 @@ export function createIdbStore(dbName: string = 'workoutapp'): Store {
       await writeKv(SETTINGS_KEY, s);
     },
     async replaceAll(logs: SessionLog[], settings: Settings): Promise<void> {
-      const db: IDBDatabase = await open();
-      await write(db, [LOGS, KV], (tx) => {
+      const tx: IDBTransaction = await begin([LOGS, KV], 'readwrite');
+      await commit(tx, () => {
         const logStore: IDBObjectStore = tx.objectStore(LOGS);
         logStore.clear();
         for (const log of logs) logStore.put(log);
