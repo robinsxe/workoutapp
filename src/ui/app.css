@@ -105,7 +105,7 @@ input.invalid {
 .banner,
 .wake-warning {
   flex-shrink: 0;
-  padding: 16px 24px;
+  padding: calc(16px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right)) 16px calc(24px + env(safe-area-inset-left));
   background: var(--danger);
   color: #fff;
   font-weight: 700;
@@ -127,10 +127,18 @@ input.invalid {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 32px 48px 64px;
+  padding: calc(32px + env(safe-area-inset-top)) calc(48px + env(safe-area-inset-right)) calc(64px + env(safe-area-inset-bottom)) calc(48px + env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
   gap: 24px;
+}
+
+:is(.banner, .wake-warning) ~ .screen {
+  padding-top: 32px;
+}
+
+:is(.banner, .wake-warning) ~ .run {
+  padding-top: 0;
 }
 
 h1 {
@@ -270,6 +278,7 @@ h3 {
   min-height: 0;
   display: flex;
   flex-direction: column;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   background: var(--phase-work);
   color: #fff;
   font-size: 4vh;
