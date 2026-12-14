@@ -15,11 +15,10 @@ import {
   type ActiveSession,
   type LogInput,
 } from '../flow/session';
-import { createIdbStore } from '../store/idb';
-import type { ExportFile } from '../store/transfer';
+import { importedSettings, logsForExport, type ExportFile } from '../store/transfer';
 import { DEFAULT_SETTINGS, type SessionLog, type Settings as SettingsData, type Store } from '../store/types';
 import { ArmButton } from './ArmButton';
-import { sessionChanged } from './display';
+import { brokenActiveText, sessionChanged, wantsWake } from './display';
 import { History } from './History';
 import { Home } from './Home';
 import { canWrite, type LoadState } from './load';
@@ -33,15 +32,14 @@ import { releaseWake, requestWake } from './wake';
 
 type View = 'home' | 'history' | 'settings';
 
-const store: Store = createIdbStore();
-
 function freshSettings(): SettingsData {
   return { ...DEFAULT_SETTINGS, levels: {} };
 }
 
-export function App(): JSX.Element {
+export function App(props: { store: Store }): JSX.Element {
+  const { store } = props;
   const [loadState, setLoadState] = useState<LoadState>('loading');
-  const [settings, setSettingsState] = useState<SettingsData>(freshSettings);
+  const [settings, setSettingsValue] = useState<SettingsData>(freshSettings);
   const [logs, setLogs] = useState<SessionLog[]>([]);
   const [active, setActiveState] = useState<ActiveSession | null>(null);
   const [now, setNow] = useState<number>(Date.now);
@@ -49,6 +47,12 @@ export function App(): JSX.Element {
   const [saveFailed, setSaveFailed] = useState<boolean>(false);
   const activeRef = useRef<ActiveSession | null>(null);
   const loadRef = useRef<LoadState>('loading');
+  const settingsRef = useRef<SettingsData>(settings);
+
+  const setSettingsState = (next: SettingsData): void => {
+    settingsRef.current = next;
+    setSettingsValue(next);
+  };
 
   const enterLoadState = (next: LoadState): void => {
     loadRef.current = next;
@@ -86,7 +90,7 @@ export function App(): JSX.Element {
 
   useEffect(load, []);
 
-  const running: boolean = active?.stage === 'block';
+  const running: boolean = active?.stage === 'block' && brokenActiveText(content, active) === null;
   useEffect(() => {
     if (!running) return undefined;
     let frame: number = 0;
@@ -104,7 +108,7 @@ export function App(): JSX.Element {
     return () => cancelAnimationFrame(frame);
   }, [running]);
 
-  const wantWake: boolean = active !== null && (active.stage === 'block' || active.stage === 'log');
+  const wantWake: boolean = wantsWake(active);
   useEffect(() => {
     if (wantWake) void requestWake();
     else releaseWake();
@@ -132,12 +136,7 @@ export function App(): JSX.Element {
     setLogs([...logs, log]);
     setSettingsState(nextSettings);
     setView('home');
-    persist(() =>
-      store
-        .putLog(log)
-        .then(() => store.setSettings(nextSettings))
-        .then(() => store.setActive(null)),
-    );
+    persist(() => store.finishSession(log, nextSettings));
   };
 
   const discardActive = (): void => {
@@ -145,12 +144,12 @@ export function App(): JSX.Element {
     setView('home');
   };
 
-  const doExport = async (): Promise<string | null> => {
+  const doExport = async (exported: SessionLog[]): Promise<string | null> => {
     const t: number = Date.now();
     try {
-      const outcome: 'done' | 'cancelled' = await exportLog(logs, settings, t);
+      const outcome: 'done' | 'cancelled' = await exportLog(exported, settingsRef.current, t);
       if (outcome === 'cancelled') return null;
-      saveSettings({ ...settings, lastExportAt: t });
+      saveSettings({ ...settingsRef.current, lastExportAt: t });
       return 'Loggen är exporterad.';
     } catch {
       return 'Exporten misslyckades. Försök igen.';
@@ -184,12 +183,13 @@ export function App(): JSX.Element {
 
   if (active !== null) {
     const session: Session | undefined = content.sessions.find((s: Session) => s.id === active.sessionId);
-    if (session === undefined) {
+    const problem: string | null = brokenActiveText(content, active);
+    if (session === undefined || problem !== null) {
       return (
         <div class="app">
           {banner}
           <div class="screen">
-            <p>Passet {active.sessionId} finns inte längre i programmet.</p>
+            <p>{problem}</p>
             <ArmButton label="Släng passet" armedLabel="Tryck igen för att slänga passet" onConfirm={discardActive} />
           </div>
         </div>
@@ -246,7 +246,7 @@ export function App(): JSX.Element {
             active={active}
             settings={settings}
             onDone={() => endSession(true)}
-            onExport={doExport}
+            onExport={() => doExport(logsForExport(logs, finish(active, true, Date.now())))}
           />
         );
         break;
@@ -270,8 +270,8 @@ export function App(): JSX.Element {
           content={content}
           settings={settings}
           onSaveSettings={saveSettings}
-          onExport={doExport}
-          onImport={(file: ExportFile) => replaceAll(file.logs, file.settings)}
+          onExport={() => doExport(logs)}
+          onImport={(file: ExportFile) => replaceAll(file.logs, importedSettings(file))}
           onReset={() => {
             replaceAll([], freshSettings());
             updateActive(null);

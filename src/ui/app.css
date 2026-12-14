@@ -117,6 +117,10 @@ input.invalid {
   color: #fde047;
 }
 
+.run .wake-warning {
+  padding: 16px 24px;
+}
+
 .click-shield {
   position: fixed;
   inset: 0;
@@ -133,11 +137,11 @@ input.invalid {
   gap: 24px;
 }
 
-:is(.banner, .wake-warning) ~ .screen {
+.banner ~ .screen {
   padding-top: 32px;
 }
 
-:is(.banner, .wake-warning) ~ .run {
+.banner ~ .run {
   padding-top: 0;
 }
 

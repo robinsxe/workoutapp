@@ -6,7 +6,9 @@ import type { ActiveSession } from '../flow/session';
 import { Figure } from '../rig/Figure';
 import { poseAt } from '../rig/skeleton';
 import { ArmButton } from './ArmButton';
+import { ClickShield } from './ClickShield';
 import {
+  ARM_GUARD_MS,
   blockTitle,
   clockCaption,
   currentMovement,
@@ -71,6 +73,7 @@ export function Run(props: {
         <div class="paused">
           {asking ? (
             <>
+              <ClickShield ms={ARM_GUARD_MS} />
               <p class="big">Räkna passet som gjort?</p>
               <div class="row">
                 <button type="button" class="primary" onClick={() => props.onAbandon(true)}>

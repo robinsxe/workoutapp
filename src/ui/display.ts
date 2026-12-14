@@ -1,6 +1,7 @@
 import { movementFor } from '../content/lookup';
 import type { Block, Content, Movement, Program, Session } from '../content/types';
 import type { BlockView } from '../engine/block';
+import type { ActiveSession } from '../flow/session';
 import { exportDue } from '../store/transfer';
 import type { BlockLog, Feel, SessionLog, SetLog, Settings } from '../store/types';
 import { parseCount, parseKg } from './parse';
@@ -240,6 +241,27 @@ export function exportReminder(settings: Settings, now: number): string | null {
   return settings.lastExportAt === null
     ? 'Loggen har aldrig exporterats.'
     : 'Det har gått mer än en vecka sedan loggen exporterades.';
+}
+
+export const ARM_GUARD_MS = 500;
+
+export function armPress(armedAt: number | null, now: number): 'arm' | 'confirm' | 'ignore' {
+  if (armedAt === null) return 'arm';
+  return now - armedAt < ARM_GUARD_MS ? 'ignore' : 'confirm';
+}
+
+export function wantsWake(active: ActiveSession | null): boolean {
+  return active !== null && active.stage !== 'summary';
+}
+
+export function brokenActiveText(content: Content, active: ActiveSession): string | null {
+  const session: Session | undefined = content.sessions.find((s: Session) => s.id === active.sessionId);
+  if (session === undefined) return `Passet ${active.sessionId} finns inte längre i programmet.`;
+  const needsBlock: boolean = active.stage === 'block' || active.stage === 'log';
+  if (needsBlock && session.blocks[active.blockIndex] === undefined) {
+    return `Passet ${active.sessionId} har ändrats och block ${String(active.blockIndex + 1)} finns inte längre.`;
+  }
+  return null;
 }
 
 export function exportFileName(now: number): string {

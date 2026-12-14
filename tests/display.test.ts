@@ -3,8 +3,12 @@ import { content } from '../src/content/sessions';
 import type { Block, Session } from '../src/content/types';
 import type { BlockView } from '../src/engine/block';
 import type { BlockLog, SessionLog } from '../src/store/types';
+import type { ActiveSession } from '../src/flow/session';
 import {
   amrapCounts,
+  armPress,
+  brokenActiveText,
+  wantsWake,
   blockResultText,
   blockTitle,
   buildSets,
@@ -241,6 +245,56 @@ test('exportReminder separates never exported from a stale export', () => {
     'Det har gått mer än en vecka sedan loggen exporterades.',
   );
   expect(exportReminder({ pointer: 0, levels: {}, lastExportAt: now - day }, now)).toBeNull();
+});
+
+test('armPress arms, ignores a confirming press within 500 ms of arming, and confirms after', () => {
+  expect(armPress(null, 1_000)).toBe('arm');
+  expect(armPress(1_000, 1_000)).toBe('ignore');
+  expect(armPress(1_000, 1_499)).toBe('ignore');
+  expect(armPress(1_000, 1_500)).toBe('confirm');
+  expect(armPress(1_000, 3_000)).toBe('confirm');
+});
+
+test('wantsWake holds the lock for an active session in every stage but summary', () => {
+  const active = (stage: ActiveSession['stage']): ActiveSession => ({
+    logId: 'l',
+    sessionId: 's1',
+    manual: false,
+    startedAt: 0,
+    stage,
+    blockIndex: 0,
+    blockState: null,
+    levels: {},
+    blocks: [],
+  });
+  expect(wantsWake(null)).toBe(false);
+  expect(wantsWake(active('prep'))).toBe(true);
+  expect(wantsWake(active('block'))).toBe(true);
+  expect(wantsWake(active('log'))).toBe(true);
+  expect(wantsWake(active('summary'))).toBe(false);
+});
+
+test('brokenActiveText reports a missing session, or a missing block in stages that need one', () => {
+  const active = (sessionId: string, stage: ActiveSession['stage'], blockIndex: number): ActiveSession => ({
+    logId: 'l',
+    sessionId,
+    manual: false,
+    startedAt: 0,
+    stage,
+    blockIndex,
+    blockState: null,
+    levels: {},
+    blocks: [],
+  });
+  const count: number = session('s1').blocks.length;
+  expect(brokenActiveText(content, active('gone', 'prep', 0))).toBe('Passet gone finns inte längre i programmet.');
+  expect(brokenActiveText(content, active('s1', 'block', count))).toBe(
+    `Passet s1 har ändrats och block ${String(count + 1)} finns inte längre.`,
+  );
+  expect(brokenActiveText(content, active('s1', 'log', count))).not.toBeNull();
+  expect(brokenActiveText(content, active('s1', 'block', count - 1))).toBeNull();
+  expect(brokenActiveText(content, active('s1', 'prep', count))).toBeNull();
+  expect(brokenActiveText(content, active('s1', 'summary', count))).toBeNull();
 });
 
 test('exportFileName uses the local date', () => {
