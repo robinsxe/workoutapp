@@ -169,9 +169,9 @@ describe('suggestWeight', () => {
 
   test('osorterad indata ger samma resultat som sorterad', () => {
     const sorted: SessionLog[] = [
-      strengthLog(1, 40, [5, 4, 3], 5),
+      strengthLog(1, 40, [5, 5, 5], 5),
       strengthLog(2, 40, [5, 5, 4], 5),
-      strengthLog(3, 42.5, [5, 5, 5], 5, false, 'press'),
+      strengthLog(3, 40, [5, 4, 3], 5),
     ];
     const shuffled: SessionLog[] = reorder(sorted, [1, 2, 0]);
     expect(suggestWeight('squat', shuffled)).toBe(suggestWeight('squat', sorted));
@@ -252,11 +252,31 @@ describe('suggestLevel', () => {
   });
 
   test('nivåbyte nollställer följden', () => {
-    const logs: SessionLog[] = [
-      ...feelLogs(['hard', 'hard'], 'banded-pull-up', 1),
-      ...feelLogs(['ok'], 'ring-row', 10),
+    const base: SessionLog[] = [
+      ...feelLogs(['easy', 'easy'], 'ring-row', 1),
+      ...feelLogs(['hard', 'hard'], 'banded-pull-up', 10),
     ];
-    expect(suggestLevel(chain, 0, logs)).toEqual({ level: 0, change: 'stay' });
+    expect(suggestLevel(chain, 0, base)).toEqual({ level: 0, change: 'stay' });
+    const oneMore: SessionLog[] = [...base, ...feelLogs(['easy'], 'ring-row', 20)];
+    expect(suggestLevel(chain, 0, oneMore)).toEqual({ level: 0, change: 'stay' });
+    const twoMore: SessionLog[] = [...base, ...feelLogs(['easy', 'easy'], 'ring-row', 20)];
+    expect(suggestLevel(chain, 0, twoMore)).toEqual({ level: 1, change: 'up' });
+  });
+
+  test('tom kedja → nivå 0, stay', () => {
+    const empty: Chain = { id: 'none', name: 'None', movementIds: [] };
+    expect(suggestLevel(empty, 3, [])).toEqual({ level: 0, change: 'stay' });
+    expect(suggestLevel(empty, 0, feelLogs(['easy', 'easy'], 'ring-row'))).toEqual({ level: 0, change: 'stay' });
+  });
+
+  test('icke-finit eller icke-heltal nivå behandlas som 0', () => {
+    expect(suggestLevel(chain, Number.NaN, [])).toEqual({ level: 0, change: 'stay' });
+    expect(suggestLevel(chain, Number.POSITIVE_INFINITY, [])).toEqual({ level: 0, change: 'stay' });
+    expect(suggestLevel(chain, 1.5, [])).toEqual({ level: 0, change: 'stay' });
+    expect(suggestLevel(chain, Number.NaN, feelLogs(['easy', 'easy'], 'ring-row'))).toEqual({
+      level: 1,
+      change: 'up',
+    });
   });
 
   test('två hard sist går före easy-regeln och tre-utan-hard', () => {
