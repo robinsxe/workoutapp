@@ -6,7 +6,17 @@ import type { ActiveSession, LogInput } from '../flow/session';
 import type { Feel, SessionLog } from '../store/types';
 import { suggestWeight } from '../suggest/strength';
 import { ClickShield } from './ClickShield';
-import { blockTitle, buildSets, currentMovement, FEEL_LABEL, formatClock, formatKg, itemLines } from './display';
+import {
+  amrapCounts,
+  blockTitle,
+  buildSets,
+  currentMovement,
+  FEEL_LABEL,
+  formatClock,
+  formatKg,
+  itemLines,
+  type AmrapCounts,
+} from './display';
 import { parseCount, parseKg } from './parse';
 
 const FEELS: Feel[] = ['easy', 'ok', 'hard'];
@@ -35,13 +45,20 @@ export function LogEntry(props: {
   const result: BlockResult = block !== undefined && active.blockState !== null ? resultOf(block, active.blockState) : {};
   const [rows, setRows] = useState<Row[]>(() => (block === undefined ? [] : initialRows(block, result, logs)));
   const [extra, setExtra] = useState<string>('');
+  const [roundsField, setRoundsField] = useState<string>(String(result.rounds ?? 0));
+  const [itemsField, setItemsField] = useState<string>(String(result.extraItems ?? 0));
   const [feel, setFeel] = useState<Feel | null>(null);
   if (block === undefined) return <div class="screen" />;
 
   const built = buildSets(rows);
   const extraReps: number | null = extra.trim() === '' ? null : parseCount(extra);
   const lines: string[] = itemLines(content, block, active.levels);
-  const doneItems: number = result.extraItems ?? 0;
+  const counts: AmrapCounts = amrapCounts(
+    { rounds: roundsField, extraItems: itemsField },
+    { rounds: result.rounds ?? 0, extraItems: result.extraItems ?? 0 },
+    lines.length,
+  );
+  const doneItems: number = counts.extraItems;
   const interrupted: Movement | null = currentMovement(content, block, active.levels, doneItems);
 
   const setRow = (index: number, change: Partial<Row>): void => {
@@ -52,7 +69,11 @@ export function LogEntry(props: {
     if (feel === null) return;
     const input: LogInput = { feel };
     if (block.kind === 'strength') input.sets = built.sets;
-    if (block.kind === 'amrap' && extraReps !== null) input.extraReps = extraReps;
+    if (block.kind === 'amrap') {
+      input.rounds = counts.rounds;
+      input.extraItems = counts.extraItems;
+      if (extraReps !== null) input.extraReps = extraReps;
+    }
     props.onSubmit(input);
   };
 
@@ -63,7 +84,7 @@ export function LogEntry(props: {
 
       {block.kind === 'strength' && (
         <section>
-          {block.calibrate && <p>Startmätning: logga vikterna du tog. Den sista som kändes bra styr nästa förslag.</p>}
+          {block.calibrate && <p>Logga bara set som kändes bra. Det tyngsta styr nästa förslag.</p>}
           {rows.length === 0 && <p>Inga set gjordes.</p>}
           {rows.map((row: Row, i: number) => (
             <div class="set-row" key={i}>
@@ -80,7 +101,7 @@ export function LogEntry(props: {
               <label>
                 reps
                 <input
-                  class={parseCount(row.reps) === null ? 'invalid' : ''}
+                  class={row.reps.trim() !== '' && parseCount(row.reps) === null ? 'invalid' : ''}
                   inputMode="numeric"
                   value={row.reps}
                   onInput={(e: TargetedInputEvent<HTMLInputElement>) => setRow(i, { reps: e.currentTarget.value })}
@@ -94,7 +115,26 @@ export function LogEntry(props: {
 
       {block.kind === 'amrap' && (
         <section>
-          <p class="big">{result.rounds ?? 0} hela varv</p>
+          <label class="field">
+            Hela varv
+            <input
+              class={counts.invalid.rounds ? 'invalid' : ''}
+              inputMode="numeric"
+              value={roundsField}
+              onInput={(e: TargetedInputEvent<HTMLInputElement>) => setRoundsField(e.currentTarget.value)}
+            />
+            {counts.invalid.rounds && <span class="note">ogiltigt, {counts.rounds} sparas</span>}
+          </label>
+          <label class="field">
+            Rörelser klara i sista varvet
+            <input
+              class={counts.invalid.extraItems ? 'invalid' : ''}
+              inputMode="numeric"
+              value={itemsField}
+              onInput={(e: TargetedInputEvent<HTMLInputElement>) => setItemsField(e.currentTarget.value)}
+            />
+            {counts.invalid.extraItems && <span class="note">ogiltigt, {counts.extraItems} sparas</span>}
+          </label>
           {doneItems > 0 && <p>Klart i sista varvet: {lines.slice(0, doneItems).join(', ')}</p>}
           {interrupted !== null && (
             <label class="field">

@@ -138,6 +138,20 @@ describe('suggestWeight', () => {
     expect(suggestWeight('squat', [session(1, [block])])).toBe(40);
   });
 
+  test('2 av 3 set på målreps räknas inte som klarat → samma vikt', () => {
+    const block: BlockLog = { ...strengthBlock(40, [5, 5], 5), targetSets: 3 };
+    expect(suggestWeight('squat', [session(1, [block])])).toBe(40);
+  });
+
+  test('alla 3 set på målreps med targetSets 3 → upp', () => {
+    const block: BlockLog = { ...strengthBlock(40, [5, 5, 5], 5), targetSets: 3 };
+    expect(suggestWeight('squat', [session(1, [block])])).toBe(42.5);
+  });
+
+  test('logg utan targetSets bedöms som förut, efter loggade set', () => {
+    expect(suggestWeight('squat', [strengthLog(1, 40, [5, 5], 5)])).toBe(42.5);
+  });
+
   test('startmätning räknas aldrig som miss eller succé', () => {
     const logs: SessionLog[] = [
       strengthLog(1, 40, [5, 5, 5], 5),

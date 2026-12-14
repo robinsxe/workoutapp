@@ -170,12 +170,24 @@ describe('passets gång', () => {
     expect(strength).toMatchObject({
       kind: 'strength',
       targetReps: 5,
+      targetSets: 1,
       calibrate: true,
       sets: [{ weightKg: 20, reps: 5 }],
       movementIds: ['ring-row'],
       feel: 'ok',
     });
     expect(strength).not.toHaveProperty('setsDone');
+  });
+
+  test('AMRAP: rättade varv och rörelser ersätter motorns värden', () => {
+    let a: ActiveSession = startBlocks(content, beginSession(content, settings, 'reload', 'l', 0), 0);
+    a = dispatch(content, a, { type: 'tick' }, 10_000);
+    a = dispatch(content, a, { type: 'tap' }, 20_000);
+    a = dispatch(content, a, { type: 'skip' }, 30_000);
+    const corrected: ActiveSession = submitLog(content, a, { feel: 'ok', rounds: 4, extraItems: 0 }, 31_000);
+    expect(corrected.blocks[0]).toMatchObject({ rounds: 4, extraItems: 0 });
+    const engine: ActiveSession = submitLog(content, a, { feel: 'ok' }, 31_000);
+    expect(engine.blocks[0]).toMatchObject({ rounds: 0, extraItems: 1 });
   });
 
   test('fortime som hoppas över före sista varvet loggas som avbrutet', () => {

@@ -157,12 +157,33 @@ export function buildSets(rows: { weight: string; reps: string }[]): { sets: Set
   const sets: SetLog[] = [];
   const invalid: boolean[] = rows.map((row) => {
     const weightKg: number | null = parseKg(row.weight);
-    const reps: number | null = parseCount(row.reps);
+    const reps: number | null = row.reps.trim() === '' ? 0 : parseCount(row.reps);
     if (weightKg === null || reps === null) return true;
     sets.push({ weightKg, reps });
     return false;
   });
   return { sets, invalid };
+}
+
+export interface AmrapCounts {
+  rounds: number;
+  extraItems: number;
+  invalid: { rounds: boolean; extraItems: boolean };
+}
+
+export function amrapCounts(
+  fields: { rounds: string; extraItems: string },
+  engine: { rounds: number; extraItems: number },
+  itemCount: number,
+): AmrapCounts {
+  const rounds: number | null = parseCount(fields.rounds);
+  const parsedItems: number | null = parseCount(fields.extraItems);
+  const extraItems: number | null = parsedItems !== null && parsedItems < itemCount ? parsedItems : null;
+  return {
+    rounds: rounds ?? engine.rounds,
+    extraItems: extraItems ?? engine.extraItems,
+    invalid: { rounds: rounds === null, extraItems: extraItems === null },
+  };
 }
 
 function roundsText(rounds: number, extraItems: number): string {

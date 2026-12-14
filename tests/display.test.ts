@@ -4,6 +4,7 @@ import type { Block, Session } from '../src/content/types';
 import type { BlockView } from '../src/engine/block';
 import type { BlockLog, SessionLog } from '../src/store/types';
 import {
+  amrapCounts,
   blockResultText,
   blockTitle,
   buildSets,
@@ -143,20 +144,43 @@ test('sessionMovementNames lists each movement once at the given levels', () => 
   expect(sessionMovementNames(content, session('s2'), {})).toEqual(['Burpee (steg)', 'Ring row (hög)', 'Air squat']);
 });
 
-test('buildSets drops and marks rows whose weight or reps do not parse', () => {
+test('buildSets drops and marks rows whose weight or reps do not parse, and saves blank reps as a missed set', () => {
   expect(
     buildSets([
       { weight: '42,5', reps: '8' },
       { weight: '', reps: '8' },
       { weight: '40', reps: 'x' },
       { weight: '45', reps: '6' },
+      { weight: '45', reps: '  ' },
+      { weight: '', reps: '' },
+      { weight: 'x', reps: '' },
     ]),
   ).toEqual({
     sets: [
       { weightKg: 42.5, reps: 8 },
       { weightKg: 45, reps: 6 },
+      { weightKg: 45, reps: 0 },
     ],
-    invalid: [false, true, true, false],
+    invalid: [false, true, true, false, false, true, true],
+  });
+});
+
+test('amrapCounts takes valid edits and falls back to the engine for invalid ones', () => {
+  const engine = { rounds: 3, extraItems: 1 };
+  expect(amrapCounts({ rounds: '5', extraItems: '2' }, engine, 3)).toEqual({
+    rounds: 5,
+    extraItems: 2,
+    invalid: { rounds: false, extraItems: false },
+  });
+  expect(amrapCounts({ rounds: '', extraItems: '3' }, engine, 3)).toEqual({
+    rounds: 3,
+    extraItems: 1,
+    invalid: { rounds: true, extraItems: true },
+  });
+  expect(amrapCounts({ rounds: 'x', extraItems: '0' }, engine, 3)).toEqual({
+    rounds: 3,
+    extraItems: 0,
+    invalid: { rounds: true, extraItems: false },
   });
 });
 

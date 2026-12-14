@@ -20,6 +20,8 @@ export interface ActiveSession {
 export interface LogInput {
   feel: Feel;
   sets?: SetLog[];
+  rounds?: number;
+  extraItems?: number;
   extraReps?: number;
 }
 
@@ -106,14 +108,17 @@ export function submitLog(content: Content, a: ActiveSession, input: LogInput, n
     feel: input.feel,
     movementIds: movementIdsFor(content, block, a.levels),
   };
-  if (rounds !== undefined) entry.rounds = rounds;
-  if (extraItems !== undefined) entry.extraItems = extraItems;
+  const loggedRounds: number | undefined = input.rounds ?? rounds;
+  const loggedExtraItems: number | undefined = input.extraItems ?? extraItems;
+  if (loggedRounds !== undefined) entry.rounds = loggedRounds;
+  if (loggedExtraItems !== undefined) entry.extraItems = loggedExtraItems;
   if (timeMs !== undefined) entry.timeMs = timeMs;
   if (capped !== undefined) entry.capped = capped;
   if (skipped !== undefined) entry.skipped = skipped;
   if (input.extraReps !== undefined) entry.extraReps = input.extraReps;
   if (block.kind === 'strength') {
     entry.targetReps = block.reps;
+    entry.targetSets = block.sets;
     entry.calibrate = block.calibrate;
     entry.sets = input.sets ?? [];
   }

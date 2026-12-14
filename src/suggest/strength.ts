@@ -1,4 +1,4 @@
-import type { BlockLog, SessionLog } from '../store/types';
+import type { BlockLog, SessionLog, SetLog } from '../store/types';
 import { CONFIG } from './config';
 
 const ROUNDING_TOLERANCE = 1e-9;
@@ -14,7 +14,9 @@ function blockWeight(block: BlockLog): number {
 
 function clearedAllSets(block: BlockLog): boolean {
   const target: number | undefined = block.targetReps;
-  return target !== undefined && (block.sets ?? []).every((s) => s.reps >= target);
+  const sets: SetLog[] = block.sets ?? [];
+  if (block.targetSets !== undefined && sets.length < block.targetSets) return false;
+  return target !== undefined && sets.every((s) => s.reps >= target);
 }
 
 export function suggestWeight(movementId: string, logs: SessionLog[]): number | null {
