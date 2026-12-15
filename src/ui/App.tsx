@@ -139,6 +139,7 @@ export function App(props: { store: Store; updater: Updater }): JSX.Element {
   };
 
   const start = (sessionId: string): void => {
+    updater.status({ canCheck: false, canApply: false });
     updateActive(beginSession(content, settings, sessionId, crypto.randomUUID(), Date.now()));
   };
 

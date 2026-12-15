@@ -11,6 +11,10 @@ export async function exportFromStore(store: Store, exporter: Exporter, now: num
   } catch {
     return 'Exporten misslyckades. Försök igen.';
   }
-  await store.setSettings({ ...settings, lastExportAt: now }).catch((): void => undefined);
+  try {
+    store.setSettings({ ...settings, lastExportAt: now }).catch((): void => undefined);
+  } catch {
+    return 'Loggen är exporterad.';
+  }
   return 'Loggen är exporterad.';
 }

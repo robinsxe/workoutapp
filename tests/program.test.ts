@@ -278,6 +278,15 @@ test('varje lyft utan startmätning har en egen stege på 3–4 set direkt före
 });
 
 const NEEDS: Record<string, string[]> = {
+  'air-squat': [],
+  'good-morning': [],
+  'reverse-lunge': [],
+  'walking-lunge': [],
+  plank: [],
+  'sit-up': [],
+  'push-up': [],
+  'burpee-step': [],
+  burpee: [],
   'back-squat': [EQ.bar, EQ.rack],
   'front-squat': [EQ.bar, EQ.rack],
   'strict-press': [EQ.bar, EQ.rack],
@@ -312,6 +321,11 @@ function usedMovements(s: Session): string[] {
     return b.items.flatMap((item: WorkItem) => chainMovements(item.chainId));
   });
 }
+
+test('varje rörelse som används har en rad i utrustningstabellen', () => {
+  const missing: string[] = content.sessions.flatMap(usedMovements).filter((id: string) => NEEDS[id] === undefined);
+  expect([...new Set(missing)]).toEqual([]);
+});
 
 test('utrustningen täcker alla nivåer i passets kedjor och inget annat', () => {
   for (const s of content.sessions) {

@@ -35,7 +35,7 @@ export const weeks5to6: Session[] = [
         ['ring-row-high', '8 lugna ring rows'],
         ['good-morning', '10 good mornings med händerna på höften'],
         ['air-squat', '10 långsamma knäböj'],
-        ['step-up', '5 step-ups per ben'],
+        ['push-press', '8 push press med tom stång, lugnt'],
       ),
       calibrate('push-press', 90),
       ramp('barbell-row', 'Tom stång × 8', 3, true),

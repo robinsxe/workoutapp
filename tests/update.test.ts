@@ -57,13 +57,14 @@ describe('createUpdater', () => {
     expect(f.applied).toBe(1);
   });
 
-  test('en ny version som hittas på hemskärmen installeras direkt, en gång', () => {
+  test('en ny version som hittas på hemskärmen installeras direkt, en gång per version', () => {
     const f: Fake = fake();
     f.updater.status(idle);
     f.updater.needRefresh();
     f.updater.status(idle);
-    f.updater.needRefresh();
     expect(f.applied).toBe(1);
+    f.updater.needRefresh();
+    expect(f.applied).toBe(2);
   });
 
   test('utan ny version händer ingenting', () => {

@@ -5,7 +5,26 @@ const rowBottom: Pose = { hip: [-10.4, 60], lean: -51.5, head: 0, hand: [1.6, 11
 const rowMid: Pose = { hip: [0.1, 71.1], lean: -41.75, head: 0, hand: [1.6, 112.5], ankle: [60, 4], foot: 75 };
 const rowTop: Pose = { hip: [12.3, 80.3], lean: -32, head: 0, hand: [1.6, 112.5], ankle: [60, 4], foot: 75 };
 const crouchPose: Pose = { hip: [-15, 38], lean: 70, head: -35, hand: [42, 3], ankle: [0, 4], foot: 0 };
-const plankPose: Pose = { hip: [-10, 42], lean: 72, head: -15, hand: [42, 3], ankle: [-95, 15], foot: -76 };
+const plankPose: Pose = { hip: [-9.3, 42], lean: 72, head: -15, hand: [42, 3], ankle: [-95, 15], foot: -76 };
+
+const HIGH_ROW_RINGS: Vec = [1.6, 125];
+
+function highRowPose(degrees: number): Pose {
+  const a: number = (degrees * Math.PI) / 180;
+  return {
+    hip: [25 - 89.9 * Math.sin(a), 4 + 89.9 * Math.cos(a)],
+    lean: -degrees, head: 0, hand: HIGH_ROW_RINGS, ankle: [25, 4], foot: 45,
+  };
+}
+
+const highRowFrames: Keyframe[] = [
+  { dur: 0.6, ease: 'in', pose: highRowPose(25) },
+  { dur: 0.6, ease: 'out', pose: highRowPose(34) },
+  { dur: 0.3, pose: highRowPose(34) },
+  { dur: 0.45, ease: 'in', pose: highRowPose(25) },
+  { dur: 0.45, ease: 'out', pose: highRowPose(16) },
+  { dur: 0.3, pose: highRowPose(16) },
+];
 
 const ringRowFrames: Keyframe[] = [
   { dur: 0.6, ease: 'in', pose: rowMid },
@@ -16,12 +35,31 @@ const ringRowFrames: Keyframe[] = [
   { dur: 0.3, pose: rowTop },
 ];
 
+const burpeeFloor: Pose = { hip: [-5, 16], lean: 92, head: -25, hand: [42, 3], ankle: [-95, 15], foot: -76 };
+const stepBack: Pose = {
+  hip: [-14, 40], lean: 72, head: -30, hand: [42, 3], ankle: [0, 4], foot: 0,
+  far: { ankle: [-95, 15], foot: -76 },
+};
+const stepIn: Pose = { ...stepBack, ankle: [-95, 15], foot: -76, far: { ankle: [0, 4], foot: 0 } };
+
+const burpeeStepFrames: Keyframe[] = [
+  { dur: 0.7, pose: standPose },
+  { dur: 0.4, pose: standPose },
+  { dur: 0.6, pose: crouchPose },
+  { dur: 0.5, pose: stepBack },
+  { dur: 0.5, pose: plankPose },
+  { dur: 0.6, pose: burpeeFloor },
+  { dur: 0.6, pose: plankPose },
+  { dur: 0.5, pose: stepIn },
+  { dur: 0.5, pose: crouchPose },
+];
+
 const burpeeFrames: Keyframe[] = [
   { dur: 0.35, pose: standPose },
   { dur: 0.3, pose: standPose },
   { dur: 0.5, pose: crouchPose },
   { dur: 0.35, pose: plankPose },
-  { dur: 0.5, pose: { hip: [-5, 16], lean: 92, head: -25, hand: [42, 3], ankle: [-95, 15], foot: -76 } },
+  { dur: 0.5, pose: burpeeFloor },
   { dur: 0.5, pose: plankPose },
   { dur: 0.35, pose: crouchPose },
   { dur: 0.45, pose: { hip: [0, 118], lean: 0, head: 0, hand: [2, 230.5], ankle: [0, 29], foot: -45 } },
@@ -121,8 +159,8 @@ export const gymnasticsMovements: Movement[] = [
     name: 'Ring row (hög)',
     load: null,
     elbow: -1,
-    frames: ringRowFrames,
-    props: ringProps,
+    frames: highRowFrames,
+    props: [{ kind: 'rings', at: HIGH_ROW_RINGS }],
     cue: 'Spänd kropp, dra bröstet till ringarna',
     scalingNote: 'Lättare: ställ dig mer upprätt. Svårare: gå över till vanlig ring row.',
   },
@@ -182,7 +220,7 @@ export const gymnasticsMovements: Movement[] = [
     name: 'Burpee (steg)',
     load: null,
     elbow: -1,
-    frames: burpeeFrames,
+    frames: burpeeStepFrames,
     cue: 'Kliv bak, bröstet i golvet, kliv fram och res dig',
     scalingNote: 'Lättare: händerna på en låda. Svårare: gå över till vanlig burpee.',
   },

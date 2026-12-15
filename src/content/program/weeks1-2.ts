@@ -15,7 +15,7 @@ export const weeks1to2: Session[] = [
         ['good-morning', '10 good mornings med händerna på höften'],
         ['reverse-lunge', '5 bakåtutfall per ben'],
         ['ring-row-high', '8 lugna ring rows'],
-        ['plank', '30 s planka'],
+        ['strict-press', '8 pressar med tom stång, lugnt'],
       ),
       calibrate('back-squat', 120),
       calibrate('strict-press', 90),

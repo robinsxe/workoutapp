@@ -50,6 +50,7 @@ export function createUpdater(deps: { apply: () => Promise<void>; reload: () => 
   return {
     needRefresh(): void {
       waiting = true;
+      applying = false;
       proceed();
     },
     needReload(): void {

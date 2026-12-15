@@ -50,6 +50,19 @@ test('om lastExportAt inte går att spara är exporten ändå lyckad', async () 
   expect(await exportFromStore(broken, () => Promise.resolve('done'), 1000)).toBe('Loggen är exporterad.');
 });
 
+test('ett sparande som hänger sig eller kastar döljer inte en lyckad export', async () => {
+  const store: Store = await filled();
+  const hanging: Store = { ...store, setSettings: () => new Promise<void>(() => undefined) };
+  expect(await exportFromStore(hanging, () => Promise.resolve('done'), 1000)).toBe('Loggen är exporterad.');
+  const throwing: Store = {
+    ...store,
+    setSettings: () => {
+      throw new Error('stängd');
+    },
+  };
+  expect(await exportFromStore(throwing, () => Promise.resolve('done'), 1000)).toBe('Loggen är exporterad.');
+});
+
 test('om lagret inte går att läsa misslyckas exporten', async () => {
   const store: Store = await filled();
   const broken: Store = { ...store, getLogs: () => Promise.reject(new Error('trasig')) };
