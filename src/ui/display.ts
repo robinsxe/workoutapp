@@ -1,9 +1,10 @@
 import { movementFor } from '../content/lookup';
-import type { Block, Content, Movement, Program, Session } from '../content/types';
+import type { Block, Content, Movement, Program, Session, Unit, WorkItem } from '../content/types';
 import type { BlockView } from '../engine/block';
 import type { ActiveSession } from '../flow/session';
 import { exportDue } from '../store/transfer';
 import type { BlockLog, Feel, SessionLog, SetLog, Settings } from '../store/types';
+import { suggestWeight } from '../suggest/strength';
 import { parseCount, parseKg } from './parse';
 
 export type PhaseKey = 'countdown' | 'work' | 'rest' | 'warning' | 'done';
@@ -34,6 +35,21 @@ export function formatKg(kg: number): string {
 
 function movementById(content: Content, id: string): Movement | null {
   return content.movements.find((m: Movement) => m.id === id) ?? null;
+}
+
+export function suggestedKg(content: Content, block: Extract<Block, { kind: 'strength' }>, logs: SessionLog[]): number | null {
+  const movement: Movement | null = movementById(content, block.movementId);
+  return movement === null || movement.load === null ? null : suggestWeight(movement.id, movement.load, logs);
+}
+
+const UNIT_TEXT: Record<Unit, string> = { reps: '', m: ' m', kcal: ' kcal', s: ' s' };
+
+function itemText(item: WorkItem, movement: Movement): string {
+  if (item.reps === undefined) return movement.name;
+  const unit: Unit = item.unit ?? 'reps';
+  const factor: number = unit === 'reps' ? (movement.repFactor ?? 1) : 1;
+  const count: number = Math.max(1, Math.round(item.reps * factor));
+  return `${String(count)}${UNIT_TEXT[unit]} ${movement.name}`;
 }
 
 export function currentMovement(content: Content, block: Block, levels: Record<string, number>, itemIndex: number): Movement | null {
@@ -73,9 +89,7 @@ export function blockTitle(content: Content, session: Session, blockIndex: numbe
 export function itemLines(content: Content, block: Block, levels: Record<string, number>): string[] {
   if (block.kind === 'strength') return [];
   if (block.kind === 'warmup') return block.items.map((item) => item.text);
-  return block.items.map(
-    (item) => `${String(item.reps)} ${movementFor(content, item.chainId, levels[item.chainId] ?? 0).name}`,
-  );
+  return block.items.map((item) => itemText(item, movementFor(content, item.chainId, levels[item.chainId] ?? 0)));
 }
 
 export function tapPrompt(block: Block, view: BlockView): string | null {
@@ -222,7 +236,7 @@ export interface WeightSeries {
 export function weightHistory(content: Content, logs: SessionLog[]): WeightSeries[] {
   const ordered: SessionLog[] = [...logs].sort((a: SessionLog, b: SessionLog) => a.endedAt - b.endedAt);
   const series: WeightSeries[] = [];
-  for (const movement of content.movements.filter((m: Movement) => m.loaded)) {
+  for (const movement of content.movements.filter((m: Movement) => m.load !== null)) {
     const entries: { endedAt: number; weightKg: number }[] = [];
     for (const log of ordered) {
       for (const b of log.blocks) {

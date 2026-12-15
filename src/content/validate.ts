@@ -1,11 +1,11 @@
-import type { Block, Content } from './types';
+import type { Block, Content, WorkItem } from './types';
 
 function duplicates(ids: string[]): string[] {
   return ids.filter((id, index) => ids.indexOf(id) !== index);
 }
 
-function chainIdsOf(block: Block): string[] {
-  return block.kind === 'warmup' || block.kind === 'strength' ? [] : block.items.map((item) => item.chainId);
+function workItemsOf(block: Block): WorkItem[] {
+  return block.kind === 'warmup' || block.kind === 'strength' ? [] : block.items;
 }
 
 export function validateContent(c: Content): string[] {
@@ -23,6 +23,7 @@ export function validateContent(c: Content): string[] {
     if (movement.frames.length < 2 || validFrames !== movement.frames.length) {
       errors.push(`Rörelsen ${movement.id} behöver minst två frames med dur > 0`);
     }
+    if (movement.cue.trim() === '') errors.push(`Rörelsen ${movement.id} saknar cue`);
   }
 
   const chainsPerMovement: Map<string, number> = new Map();
@@ -50,12 +51,15 @@ export function validateContent(c: Content): string[] {
         const movement = c.movements.find((m) => m.id === block.movementId);
         if (movement === undefined) {
           errors.push(`Passet ${session.id} pekar på okänd rörelse ${block.movementId}`);
-        } else if (!movement.loaded) {
+        } else if (movement.load === null) {
           errors.push(`Styrkeblock i ${session.id} kräver en rörelse med vikt, ${block.movementId} saknar det`);
         }
       }
-      for (const chainId of chainIdsOf(block)) {
-        if (!chainIds.has(chainId)) errors.push(`Passet ${session.id} pekar på okänd kedja ${chainId}`);
+      for (const item of workItemsOf(block)) {
+        if (!chainIds.has(item.chainId)) errors.push(`Passet ${session.id} pekar på okänd kedja ${item.chainId}`);
+        if (block.kind !== 'interval' && !(item.reps !== undefined && item.reps > 0)) {
+          errors.push(`Passet ${session.id} saknar antal för ${item.chainId}`);
+        }
       }
     }
   }

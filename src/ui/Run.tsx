@@ -4,7 +4,6 @@ import type { Block, Content, Movement, Session } from '../content/types';
 import { viewBlock, type BlockEvent, type BlockView } from '../engine/block';
 import type { ActiveSession } from '../flow/session';
 import { Figure } from '../rig/Figure';
-import { poseAt } from '../rig/skeleton';
 import { ArmButton } from './ArmButton';
 import { ClickShield } from './ClickShield';
 import {
@@ -110,7 +109,7 @@ export function Run(props: {
                     <Figure movement={movement} seconds={seconds} />
                   </div>
                   <p class="movement-name">{movement.name}</p>
-                  <p class="cue">"{poseAt(movement.frames, seconds).cue}"</p>
+                  <p class="cue">"{movement.cue}"</p>
                   <p class="scaling">Skalning: {movement.scalingNote}</p>
                 </>
               )}

@@ -1,5 +1,5 @@
 import type { JSX } from 'preact';
-import type { Movement, Vec } from '../content/types';
+import type { Movement, Pose, Vec } from '../content/types';
 import { LEN, poseAt, solveSkeleton } from './skeleton';
 import type { Skeleton } from './skeleton';
 
@@ -13,7 +13,7 @@ function points(list: Vec[]): string {
 
 export function Figure(props: { movement: Movement; seconds: number }): JSX.Element {
   const { movement, seconds } = props;
-  const { pose } = poseAt(movement.frames, seconds);
+  const pose: Pose = poseAt(movement.frames, seconds);
   const s: Skeleton = solveSkeleton(pose, movement.elbow);
   const legPts: string = points([s.hip, s.knee, s.ankle, s.toe]);
   const armPts: string = points([s.shoulder, s.elbow, s.hand]);

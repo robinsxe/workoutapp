@@ -1,9 +1,11 @@
 import { describe, expect, test } from 'vitest';
-import type { Chain } from '../src/content/types';
-import { CONFIG } from '../src/suggest/config';
+import type { Chain, Load } from '../src/content/types';
 import { suggestLevel } from '../src/suggest/scaling';
 import { suggestWeight } from '../src/suggest/strength';
 import type { BlockLog, Feel, SessionLog } from '../src/store/types';
+
+const BAR: Load = { stepKg: 2.5, minKg: 2.5 };
+const KETTLEBELL: Load = { stepKg: 4, minKg: 8 };
 
 let counter = 0;
 
@@ -56,7 +58,7 @@ function strengthLog(
 
 describe('suggestWeight', () => {
   test('ingen historik → null', () => {
-    expect(suggestWeight('squat', [])).toBeNull();
+    expect(suggestWeight('squat', BAR, [])).toBeNull();
   });
 
   test('startmätning 20/30/40 → 35', () => {
@@ -73,30 +75,30 @@ describe('suggestWeight', () => {
         { weightKg: 40, reps: 5 },
       ],
     };
-    expect(suggestWeight('squat', [session(1, [block])])).toBe(35);
+    expect(suggestWeight('squat', BAR, [session(1, [block])])).toBe(35);
   });
 
   test('klarade 3×5 på 40 → 42,5', () => {
-    expect(suggestWeight('squat', [strengthLog(1, 40, [5, 5, 5], 5)])).toBe(42.5);
+    expect(suggestWeight('squat', BAR, [strengthLog(1, 40, [5, 5, 5], 5)])).toBe(42.5);
   });
 
   test('missade på 40 → 40', () => {
-    expect(suggestWeight('squat', [strengthLog(1, 40, [5, 5, 4], 5)])).toBe(40);
+    expect(suggestWeight('squat', BAR, [strengthLog(1, 40, [5, 5, 4], 5)])).toBe(40);
   });
 
   test('missade två gånger på 40 → 35', () => {
     const logs: SessionLog[] = [strengthLog(1, 40, [5, 4, 3], 5), strengthLog(2, 40, [5, 5, 4], 5)];
-    expect(suggestWeight('squat', logs)).toBe(35);
+    expect(suggestWeight('squat', BAR, logs)).toBe(35);
   });
 
   test('missade på 40, sedan på 42,5 → 42,5', () => {
     const logs: SessionLog[] = [strengthLog(1, 40, [5, 5, 4], 5), strengthLog(2, 42.5, [5, 4, 4], 5)];
-    expect(suggestWeight('squat', logs)).toBe(42.5);
+    expect(suggestWeight('squat', BAR, logs)).toBe(42.5);
   });
 
   test('klarade, sedan missade på samma vikt → samma vikt', () => {
     const logs: SessionLog[] = [strengthLog(1, 40, [5, 5, 5], 5), strengthLog(2, 40, [5, 5, 4], 5)];
-    expect(suggestWeight('squat', logs)).toBe(40);
+    expect(suggestWeight('squat', BAR, logs)).toBe(40);
   });
 
   test('andra rörelsers loggar påverkar inte', () => {
@@ -104,13 +106,13 @@ describe('suggestWeight', () => {
       strengthLog(1, 40, [5, 5, 5], 5),
       strengthLog(2, 100, [5, 5, 5], 5, false, 'deadlift'),
     ];
-    expect(suggestWeight('squat', logs)).toBe(42.5);
-    expect(suggestWeight('press', logs)).toBeNull();
+    expect(suggestWeight('squat', BAR, logs)).toBe(42.5);
+    expect(suggestWeight('press', BAR, logs)).toBeNull();
   });
 
   test('block som inte är styrka räknas inte', () => {
     const amrap: BlockLog = { blockIndex: 1, kind: 'amrap', feel: 'ok', movementIds: ['squat'], rounds: 5 };
-    expect(suggestWeight('squat', [session(1, [amrap])])).toBeNull();
+    expect(suggestWeight('squat', BAR, [session(1, [amrap])])).toBeNull();
   });
 
   test('styrkelogg utan set hoppas över helt', () => {
@@ -123,8 +125,8 @@ describe('suggestWeight', () => {
       sets: [],
     };
     const logs: SessionLog[] = [strengthLog(1, 40, [5, 5, 5], 5), session(2, [empty])];
-    expect(suggestWeight('squat', logs)).toBe(42.5);
-    expect(suggestWeight('squat', [session(1, [empty])])).toBeNull();
+    expect(suggestWeight('squat', BAR, logs)).toBe(42.5);
+    expect(suggestWeight('squat', BAR, [session(1, [empty])])).toBeNull();
   });
 
   test('block utan targetReps räknas som missat', () => {
@@ -135,21 +137,21 @@ describe('suggestWeight', () => {
       movementIds: ['squat'],
       sets: [{ weightKg: 40, reps: 5 }],
     };
-    expect(suggestWeight('squat', [session(1, [block])])).toBe(40);
+    expect(suggestWeight('squat', BAR, [session(1, [block])])).toBe(40);
   });
 
   test('2 av 3 set på målreps räknas inte som klarat → samma vikt', () => {
     const block: BlockLog = { ...strengthBlock(40, [5, 5], 5), targetSets: 3 };
-    expect(suggestWeight('squat', [session(1, [block])])).toBe(40);
+    expect(suggestWeight('squat', BAR, [session(1, [block])])).toBe(40);
   });
 
   test('alla 3 set på målreps med targetSets 3 → upp', () => {
     const block: BlockLog = { ...strengthBlock(40, [5, 5, 5], 5), targetSets: 3 };
-    expect(suggestWeight('squat', [session(1, [block])])).toBe(42.5);
+    expect(suggestWeight('squat', BAR, [session(1, [block])])).toBe(42.5);
   });
 
   test('logg utan targetSets bedöms som förut, efter loggade set', () => {
-    expect(suggestWeight('squat', [strengthLog(1, 40, [5, 5], 5)])).toBe(42.5);
+    expect(suggestWeight('squat', BAR, [strengthLog(1, 40, [5, 5], 5)])).toBe(42.5);
   });
 
   test('startmätning: ett set med 0 reps styr inte vikten', () => {
@@ -160,7 +162,7 @@ describe('suggestWeight', () => {
         { weightKg: 40, reps: 5 },
       ],
     };
-    expect(suggestWeight('squat', [session(1, [block])])).toBe(35);
+    expect(suggestWeight('squat', BAR, [session(1, [block])])).toBe(35);
   });
 
   test('ett tyngre set med 0 reps ger missat block och den lättare vikten igen', () => {
@@ -173,13 +175,13 @@ describe('suggestWeight', () => {
         { weightKg: 40, reps: 5 },
       ],
     };
-    expect(suggestWeight('squat', [session(1, [block])])).toBe(40);
+    expect(suggestWeight('squat', BAR, [session(1, [block])])).toBe(40);
   });
 
   test('block med bara 0-repsset hoppas över till förmån för föregående block', () => {
     const failed: BlockLog = { ...strengthBlock(0, [], 5), sets: [{ weightKg: 50, reps: 0 }] };
-    expect(suggestWeight('squat', [strengthLog(1, 40, [5, 5, 5], 5), session(2, [failed])])).toBe(42.5);
-    expect(suggestWeight('squat', [session(1, [failed])])).toBeNull();
+    expect(suggestWeight('squat', BAR, [strengthLog(1, 40, [5, 5, 5], 5), session(2, [failed])])).toBe(42.5);
+    expect(suggestWeight('squat', BAR, [session(1, [failed])])).toBeNull();
   });
 
   test('startmätning räknas aldrig som miss eller succé', () => {
@@ -188,7 +190,7 @@ describe('suggestWeight', () => {
       strengthLog(2, 80, [5, 5, 4], 5, true),
       strengthLog(3, 40, [5, 5, 4], 5),
     ];
-    expect(suggestWeight('squat', logs)).toBe(40);
+    expect(suggestWeight('squat', BAR, logs)).toBe(40);
   });
 
   test('två missar kring en startmätning ger fortfarande deload', () => {
@@ -197,18 +199,33 @@ describe('suggestWeight', () => {
       strengthLog(2, 80, [5, 5, 5], 5, true),
       strengthLog(3, 40, [5, 5, 4], 5),
     ];
-    expect(suggestWeight('squat', logs)).toBe(35);
+    expect(suggestWeight('squat', BAR, logs)).toBe(35);
   });
 
   test('senaste startmätningen styr även efter tidigare loggar', () => {
     const logs: SessionLog[] = [strengthLog(1, 40, [5, 5, 5], 5), strengthLog(2, 60, [5], 5, true)];
-    expect(suggestWeight('squat', logs)).toBe(50);
+    expect(suggestWeight('squat', BAR, logs)).toBe(50);
   });
 
   test('avrundar exakta halvor uppåt', () => {
-    expect(suggestWeight('squat', [strengthLog(1, 100, [5], 5, true)])).toBe(85);
+    expect(suggestWeight('squat', BAR, [strengthLog(1, 100, [5], 5, true)])).toBe(85);
     const deload: SessionLog[] = [strengthLog(1, 37.5, [4], 5), strengthLog(2, 37.5, [4], 5)];
-    expect(suggestWeight('squat', deload)).toBe(35);
+    expect(suggestWeight('squat', BAR, deload)).toBe(35);
+  });
+
+  test('kettlebell går upp ett helt steg', () => {
+    expect(suggestWeight('squat', KETTLEBELL, [strengthLog(1, 16, [8, 8, 8], 8)])).toBe(20);
+  });
+
+  test('avlastning går alltid ner minst ett steg, men aldrig under minsta vikten', () => {
+    const missed = (kg: number): SessionLog[] => [strengthLog(1, kg, [4], 8), strengthLog(2, kg, [4], 8)];
+    expect(suggestWeight('squat', KETTLEBELL, missed(20))).toBe(16);
+    expect(suggestWeight('squat', BAR, missed(10))).toBe(7.5);
+    expect(suggestWeight('squat', KETTLEBELL, missed(8))).toBe(8);
+  });
+
+  test('föreslår aldrig mindre än tom stång', () => {
+    expect(suggestWeight('squat', { stepKg: 2.5, minKg: 20 }, [strengthLog(1, 20, [5], 5, true)])).toBe(20);
   });
 
   test('osorterad indata ger samma resultat som sorterad', () => {
@@ -218,25 +235,25 @@ describe('suggestWeight', () => {
       strengthLog(3, 40, [5, 4, 3], 5),
     ];
     const shuffled: SessionLog[] = reorder(sorted, [1, 2, 0]);
-    expect(suggestWeight('squat', shuffled)).toBe(suggestWeight('squat', sorted));
-    expect(suggestWeight('squat', shuffled)).toBe(35);
+    expect(suggestWeight('squat', BAR, shuffled)).toBe(suggestWeight('squat', BAR, sorted));
+    expect(suggestWeight('squat', BAR, shuffled)).toBe(35);
   });
 
   test('muterar inte indata', () => {
     const logs: SessionLog[] = [strengthLog(2, 40, [5, 5, 4], 5), strengthLog(1, 40, [5, 4, 3], 5)];
     const ids: string[] = logs.map((l: SessionLog) => l.id);
     const snapshot: string = JSON.stringify(logs);
-    suggestWeight('squat', logs);
+    suggestWeight('squat', BAR, logs);
     expect(logs.map((l: SessionLog) => l.id)).toEqual(ids);
     expect(JSON.stringify(logs)).toBe(snapshot);
   });
 
   test('aldrig under minsta avrundning', () => {
     const tiny: SessionLog[] = [strengthLog(1, 1, [5], 5, true)];
-    expect(suggestWeight('squat', tiny)).toBe(CONFIG.roundKg);
-    expect(suggestWeight('squat', tiny)).toBeGreaterThanOrEqual(2.5);
+    expect(suggestWeight('squat', BAR, tiny)).toBe(BAR.minKg);
+    expect(suggestWeight('squat', BAR, tiny)).toBeGreaterThanOrEqual(2.5);
     const deload: SessionLog[] = [strengthLog(1, 2.5, [1], 5), strengthLog(2, 2.5, [1], 5)];
-    expect(suggestWeight('squat', deload)).toBe(2.5);
+    expect(suggestWeight('squat', BAR, deload)).toBe(2.5);
   });
 });
 

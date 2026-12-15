@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import type { Pose, Vec } from '../src/content/types';
+import type { Keyframe, Pose, Vec } from '../src/content/types';
 import { poseAt, solveSkeleton } from '../src/rig/skeleton';
 
 const stand: Pose = { hip: [0, 92], lean: 0, head: 0, hand: [5, 90], ankle: [0, 4], foot: 0 };
@@ -27,12 +27,12 @@ test('mål utom räckhåll ger rak lem, inte NaN', () => {
   expect(dist(s.shoulder, s.hand)).toBeLessThanOrEqual(58);
 });
 
-test('poseAt loopar och ger rätt cue', () => {
-  const frames = [
-    { dur: 1, cue: 'a', pose: stand },
-    { dur: 1, cue: 'b', pose: { ...stand, hip: [0, 50] as Vec } },
+test('poseAt loopar', () => {
+  const frames: Keyframe[] = [
+    { dur: 1, pose: stand },
+    { dur: 1, pose: { ...stand, hip: [0, 50] } },
   ];
-  expect(poseAt(frames, 1.999).pose.hip[1]).toBeCloseTo(50, 0);
-  expect(poseAt(frames, 2.5).cue).toBe('a');
-  expect(poseAt(frames, 4.5).pose).toEqual(poseAt(frames, 0.5).pose);
+  expect(poseAt(frames, 1.999).hip[1]).toBeCloseTo(50, 0);
+  expect(poseAt(frames, 2.999).hip[1]).toBeCloseTo(92, 0);
+  expect(poseAt(frames, 4.5)).toEqual(poseAt(frames, 0.5));
 });

@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { content } from '../src/content/sessions';
+import { content as real } from '../src/content/sessions';
+import { content } from './fixtures/sample';
 import { movementFor } from '../src/content/lookup';
 import { validateContent } from '../src/content/validate';
 import type { Content } from '../src/content/types';
@@ -10,7 +11,9 @@ function mutated(change: (c: Content) => void): string[] {
   return validateContent(copy);
 }
 
-test('riktiga innehållet är giltigt', () => expect(validateContent(content)).toEqual([]));
+test('riktiga innehållet är giltigt', () => expect(validateContent(real)).toEqual([]));
+
+test('exempelinnehållet är giltigt', () => expect(validateContent(content)).toEqual([]));
 
 test('okänd rörelse i pass rapporteras', () => {
   const bad = structuredClone(content);
@@ -84,6 +87,24 @@ test('rörelse utan kedja rapporteras', () => {
 test('styrkeblock på orelaterad rörelse rapporteras', () => {
   const errors = mutated((c) => {
     c.sessions[0]!.blocks.push({ kind: 'strength', movementId: 'air-squat', sets: 3, reps: 5, restSec: 90, calibrate: false });
+  });
+  expect(errors).toContainEqual(expect.stringContaining('air-squat'));
+});
+
+test('antal krävs i arbetsblock men inte i intervall', () => {
+  const missing = mutated((c) => {
+    c.sessions[0]!.blocks.push({ kind: 'amrap', minutes: 5, items: [{ chainId: 'squat' }] });
+  });
+  expect(missing).toContainEqual(expect.stringContaining('saknar antal för squat'));
+  const interval = mutated((c) => {
+    c.sessions[0]!.blocks.push({ kind: 'interval', workSec: 20, restSec: 10, rounds: 8, items: [{ chainId: 'squat' }] });
+  });
+  expect(interval).toEqual([]);
+});
+
+test('rörelse utan cue rapporteras', () => {
+  const errors = mutated((c) => {
+    c.movements[0]!.cue = ' ';
   });
   expect(errors).toContainEqual(expect.stringContaining('air-squat'));
 });

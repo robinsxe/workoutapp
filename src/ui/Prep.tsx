@@ -5,12 +5,12 @@ import type { Block, Chain, Content, Movement, Session } from '../content/types'
 import type { ActiveSession } from '../flow/session';
 import type { SessionLog, Settings as SettingsData } from '../store/types';
 import { suggestLevel } from '../suggest/scaling';
-import { suggestWeight } from '../suggest/strength';
-import { formatKg } from './display';
+import { formatKg, suggestedKg } from './display';
 
 function loadRow(content: Content, block: Extract<Block, { kind: 'strength' }>, logs: SessionLog[]): string {
-  const name: string = content.movements.find((m: Movement) => m.id === block.movementId)?.name ?? block.movementId;
-  const kg: number | null = suggestWeight(block.movementId, logs);
+  const movement: Movement | undefined = content.movements.find((m: Movement) => m.id === block.movementId);
+  const name: string = movement?.name ?? block.movementId;
+  const kg: number | null = suggestedKg(content, block, logs);
   if (block.calibrate) return `${name}: startmätning, öka vikten set för set${kg === null ? '' : ` (förslag: ${formatKg(kg)} kg)`}`;
   return kg === null ? `${name}: välj en vikt du klarar ${block.reps} reps med` : `${name}: ${formatKg(kg)} kg`;
 }

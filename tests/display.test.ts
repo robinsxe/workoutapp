@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { content } from '../src/content/sessions';
-import type { Block, Session } from '../src/content/types';
+import { content } from './fixtures/sample';
+import type { Block, Content, Session } from '../src/content/types';
 import type { BlockView } from '../src/engine/block';
 import type { BlockLog, SessionLog } from '../src/store/types';
 import type { ActiveSession } from '../src/flow/session';
@@ -99,6 +99,33 @@ test('itemLines shows warmup text and reps with movement at the chosen level', (
   expect(itemLines(content, block('s1', 0), {})).toEqual(['10 långsamma knäböj', '8 lugna ring rows']);
   expect(itemLines(content, block('s1', 2), { pull: 1 })).toEqual(['10 Air squat', '6 Ring row']);
   expect(itemLines(content, block('s1', 1), {})).toEqual([]);
+});
+
+test('itemLines shows units, scales reps per movement and omits a missing count', () => {
+  const scaled: Content = {
+    ...content,
+    movements: content.movements.map((m) => (m.id === 'ring-row' ? { ...m, repFactor: 0.5 } : m)),
+  };
+  const items: Block = {
+    kind: 'amrap',
+    minutes: 5,
+    items: [
+      { chainId: 'pull', reps: 9 },
+      { chainId: 'pull', reps: 1 },
+      { chainId: 'pull', reps: 200, unit: 'm' },
+      { chainId: 'squat', reps: 30, unit: 's' },
+      { chainId: 'squat', reps: 12, unit: 'kcal' },
+    ],
+  };
+  expect(itemLines(scaled, items, { pull: 1 })).toEqual([
+    '5 Ring row',
+    '1 Ring row',
+    '200 m Ring row',
+    '30 s Air squat',
+    '12 kcal Air squat',
+  ]);
+  expect(itemLines(scaled, items, {})[0]).toBe('9 Ring row (hög)');
+  expect(itemLines(content, block('s3', 2), {})).toEqual(['Burpee (steg)', 'Ring row (hög)']);
 });
 
 test('tapPrompt says what a tap does, and nothing where the clock rules', () => {

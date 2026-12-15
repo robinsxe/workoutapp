@@ -4,7 +4,6 @@ import type { Block, Content, Movement, Session } from '../content/types';
 import { resultOf, type BlockResult } from '../engine/block';
 import type { ActiveSession, LogInput } from '../flow/session';
 import type { Feel, SessionLog } from '../store/types';
-import { suggestWeight } from '../suggest/strength';
 import { ClickShield } from './ClickShield';
 import {
   amrapCounts,
@@ -15,6 +14,7 @@ import {
   formatClock,
   formatKg,
   itemLines,
+  suggestedKg,
   type AmrapCounts,
 } from './display';
 import { parseCount, parseKg } from './parse';
@@ -26,9 +26,9 @@ interface Row {
   reps: string;
 }
 
-function initialRows(block: Block, result: BlockResult, logs: SessionLog[]): Row[] {
+function initialRows(content: Content, block: Block, result: BlockResult, logs: SessionLog[]): Row[] {
   if (block.kind !== 'strength') return [];
-  const kg: number | null = suggestWeight(block.movementId, logs);
+  const kg: number | null = suggestedKg(content, block, logs);
   const weight: string = kg === null ? '' : formatKg(kg);
   return Array.from({ length: result.setsDone ?? 0 }, () => ({ weight, reps: String(block.reps) }));
 }
@@ -43,7 +43,7 @@ export function LogEntry(props: {
   const { content, session, active, logs } = props;
   const block: Block | undefined = session.blocks[active.blockIndex];
   const result: BlockResult = block !== undefined && active.blockState !== null ? resultOf(block, active.blockState) : {};
-  const [rows, setRows] = useState<Row[]>(() => (block === undefined ? [] : initialRows(block, result, logs)));
+  const [rows, setRows] = useState<Row[]>(() => (block === undefined ? [] : initialRows(content, block, result, logs)));
   const [extra, setExtra] = useState<string>('');
   const [roundsField, setRoundsField] = useState<string>(String(result.rounds ?? 0));
   const [itemsField, setItemsField] = useState<string>(String(result.extraItems ?? 0));

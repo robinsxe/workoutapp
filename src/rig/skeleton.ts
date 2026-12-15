@@ -50,7 +50,7 @@ function blendPose(p: Pose, q: Pose, t: number): Pose {
   };
 }
 
-export function poseAt(frames: Keyframe[], seconds: number): { pose: Pose; cue: string } {
+export function poseAt(frames: Keyframe[], seconds: number): Pose {
   const total: number = frames.reduce((sum: number, f: Keyframe) => sum + f.dur, 0);
   let t: number = seconds % total;
   let index = 0;
@@ -61,7 +61,7 @@ export function poseAt(frames: Keyframe[], seconds: number): { pose: Pose; cue: 
   const previous: Keyframe | undefined = frames[(index - 1 + frames.length) % frames.length];
   const current: Keyframe | undefined = frames[index];
   if (!previous || !current) throw new Error('poseAt requires at least one keyframe');
-  return { pose: blendPose(previous.pose, current.pose, ease(t / current.dur, current.ease)), cue: current.cue };
+  return blendPose(previous.pose, current.pose, ease(t / current.dur, current.ease));
 }
 
 export function solveSkeleton(pose: Pose, elbow: 1 | -1): Skeleton {

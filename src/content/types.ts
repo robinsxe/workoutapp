@@ -1,19 +1,23 @@
 export type Vec = [number, number];
 export interface Pose { hip: Vec; hand: Vec; ankle: Vec; lean: number; head: number; foot: number }
-export interface Keyframe { dur: number; ease?: 'in' | 'out'; cue: string; pose: Pose }
+export interface Keyframe { dur: number; ease?: 'in' | 'out'; pose: Pose }
 export interface Prop { kind: 'rings'; at: Vec }
+export interface Load { stepKg: number; minKg: number; wodKg?: [number, number]; pair?: boolean }
 export interface Movement {
   id: string;
   name: string;
-  loaded: boolean;
+  load: Load | null;
+  repFactor?: number;
   elbow: 1 | -1;
   frames: Keyframe[];
   props?: Prop[];
+  cue: string;
   scalingNote: string;
 }
 export interface Chain { id: string; name: string; movementIds: string[] }
 
-export interface WorkItem { chainId: string; reps: number }
+export type Unit = 'reps' | 'm' | 'kcal' | 's';
+export interface WorkItem { chainId: string; reps?: number; unit?: Unit }
 export type Block =
   | { kind: 'warmup'; items: { movementId: string; text: string }[] }
   | { kind: 'strength'; movementId: string; sets: number; reps: number; restSec: number; calibrate: boolean }

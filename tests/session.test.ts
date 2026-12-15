@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { content as sample } from '../src/content/sessions';
+import { content as sample } from './fixtures/sample';
 import type { Content, Program, Session } from '../src/content/types';
 import { viewBlock } from '../src/engine/block';
 import {

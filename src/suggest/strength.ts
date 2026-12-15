@@ -1,11 +1,12 @@
+import type { Load } from '../content/types';
 import type { BlockLog, SessionLog, SetLog } from '../store/types';
 import { CONFIG } from './config';
 
 const ROUNDING_TOLERANCE = 1e-9;
 
-function roundToStep(kg: number): number {
-  const steps: number = Math.floor(kg / CONFIG.roundKg + 0.5 + ROUNDING_TOLERANCE);
-  return Math.max(CONFIG.roundKg, steps * CONFIG.roundKg);
+function roundToStep(kg: number, load: Load): number {
+  const steps: number = Math.floor(kg / load.stepKg + 0.5 + ROUNDING_TOLERANCE);
+  return Math.max(load.minKg, steps * load.stepKg);
 }
 
 function liftedSets(block: BlockLog): SetLog[] {
@@ -23,7 +24,7 @@ function clearedAllSets(block: BlockLog): boolean {
   return target !== undefined && sets.every((s) => s.reps >= target);
 }
 
-export function suggestWeight(movementId: string, logs: SessionLog[]): number | null {
+export function suggestWeight(movementId: string, load: Load, logs: SessionLog[]): number | null {
   const blocks: BlockLog[] = [...logs]
     .sort((a: SessionLog, b: SessionLog) => a.endedAt - b.endedAt)
     .flatMap((log: SessionLog) => log.blocks)
@@ -33,17 +34,17 @@ export function suggestWeight(movementId: string, logs: SessionLog[]): number | 
     );
   const latest: BlockLog | undefined = blocks[blocks.length - 1];
   if (latest === undefined) return null;
-  if (latest.calibrate === true) return roundToStep(blockWeight(latest) * CONFIG.startFactor);
+  if (latest.calibrate === true) return roundToStep(blockWeight(latest) * CONFIG.startFactor, load);
 
   const counted: BlockLog[] = blocks.filter((b: BlockLog) => b.calibrate !== true);
   const last: BlockLog | undefined = counted[counted.length - 1];
   if (last === undefined) return null;
   const weight: number = blockWeight(last);
-  if (clearedAllSets(last)) return roundToStep(weight + CONFIG.incrementKg);
+  if (clearedAllSets(last)) return roundToStep(weight + load.stepKg, load);
 
   const previous: BlockLog | undefined = counted[counted.length - 2];
   if (previous !== undefined && !clearedAllSets(previous) && blockWeight(previous) === weight) {
-    return roundToStep(weight * CONFIG.deloadFactor);
+    return Math.max(load.minKg, Math.min(roundToStep(weight * CONFIG.deloadFactor, load), roundToStep(weight - load.stepKg, load)));
   }
-  return roundToStep(weight);
+  return roundToStep(weight, load);
 }
