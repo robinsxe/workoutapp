@@ -123,6 +123,32 @@ export function blockTitle(content: Content, session: Session, blockIndex: numbe
   }
 }
 
+function sessionOf(content: Content, log: SessionLog): Session | undefined {
+  return content.sessions.find((s: Session) => s.id === log.sessionId);
+}
+
+export function logTitle(content: Content, log: SessionLog): string {
+  const session: Session | undefined = sessionOf(content, log);
+  return session === undefined ? 'Pass ur ett äldre program' : `Vecka ${String(session.week)}, pass ${String(session.number)}`;
+}
+
+const KIND_LABEL: Record<Block['kind'], string> = {
+  warmup: 'Uppvärmning',
+  strength: 'Styrka',
+  amrap: 'AMRAP',
+  fortime: 'På tid',
+  emom: 'EMOM',
+  interval: 'Intervall',
+};
+
+export function logBlockLabel(content: Content, log: SessionLog, b: BlockLog): string {
+  const session: Session | undefined = sessionOf(content, log);
+  if (session !== undefined && session.blocks[b.blockIndex]?.kind === b.kind) return blockTitle(content, session, b.blockIndex);
+  if (b.kind !== 'strength') return KIND_LABEL[b.kind];
+  const id: string = b.movementIds[0] ?? '';
+  return `${KIND_LABEL.strength} · ${movementById(content, id)?.name ?? id}`;
+}
+
 export function itemLines(content: Content, block: Block, levels: Record<string, number>, week?: number): string[] {
   if (block.kind === 'strength') return [];
   if (block.kind === 'warmup') return block.items.map((item) => item.text);

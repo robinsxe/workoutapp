@@ -11,6 +11,8 @@ import {
   checkActive,
   wantsWake,
   blockResultText,
+  logBlockLabel,
+  logTitle,
   blockTitle,
   buildSets,
   clockCaption,
@@ -548,5 +550,26 @@ describe('finishedExport', () => {
 
   test('a manually chosen session leaves the pointer alone', () => {
     expect(finishedExport(content.program, [], settings, { ...summary, manual: true }, 99).settings.pointer).toBe(0);
+  });
+});
+
+describe('logs whose session is no longer in the content', () => {
+  const retired: SessionLog = { ...log(100, []), sessionId: 'gammalt' };
+  const strength: BlockLog = { blockIndex: 1, kind: 'strength', feel: 'ok', movementIds: ['goblet-squat'], sets: [] };
+
+  test('logTitle names a known session and gives a neutral title otherwise', () => {
+    expect(logTitle(content, log(100, []))).toBe('Vecka 1, pass 1');
+    expect(logTitle(content, retired)).toBe('Pass ur ett äldre program');
+  });
+
+  test('logBlockLabel uses the block title when the session and block exist, a neutral label otherwise', () => {
+    expect(logBlockLabel(content, log(100, []), strength)).toBe('Styrka · Goblet squat 4 × 8 · startmätning');
+    expect(logBlockLabel(content, retired, strength)).toBe('Styrka · Goblet squat');
+    expect(logBlockLabel(content, retired, { ...strength, movementIds: ['okänd'] })).toBe('Styrka · okänd');
+    expect(logBlockLabel(content, retired, { blockIndex: 2, kind: 'amrap', feel: 'ok', movementIds: [] })).toBe('AMRAP');
+    expect(logBlockLabel(content, retired, { blockIndex: 2, kind: 'fortime', feel: 'ok', movementIds: [] })).toBe('På tid');
+    expect(logBlockLabel(content, retired, { blockIndex: 2, kind: 'emom', feel: 'ok', movementIds: [] })).toBe('EMOM');
+    expect(logBlockLabel(content, retired, { blockIndex: 2, kind: 'interval', feel: 'ok', movementIds: [] })).toBe('Intervall');
+    expect(logBlockLabel(content, log(100, []), { ...strength, blockIndex: 9 })).toBe('Styrka · Goblet squat');
   });
 });

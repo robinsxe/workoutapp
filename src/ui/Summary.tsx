@@ -2,9 +2,9 @@ import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import type { Content, Session } from '../content/types';
 import { finish, nextPointer, type ActiveSession } from '../flow/session';
-import type { BlockLog, Settings as SettingsData } from '../store/types';
+import type { BlockLog, SessionLog, Settings as SettingsData } from '../store/types';
 import { ClickShield } from './ClickShield';
-import { blockResultText, blockTitle, exportReminder, FEEL_LABEL } from './display';
+import { blockResultText, exportReminder, FEEL_LABEL, logBlockLabel } from './display';
 
 export function Summary(props: {
   content: Content;
@@ -17,7 +17,8 @@ export function Summary(props: {
   const { content, session, active, settings } = props;
   const [message, setMessage] = useState<string | null>(null);
   const now: number = Date.now();
-  const pointer: number = nextPointer(content.program, settings, finish(active, true, now));
+  const done: SessionLog = finish(active, true, now);
+  const pointer: number = nextPointer(content.program, settings, done);
   const nextId: string | undefined = content.program.sessionIds[pointer];
   const next: Session | undefined = content.sessions.find((s: Session) => s.id === nextId);
   const reminder: string | null = exportReminder(settings, now);
@@ -31,7 +32,7 @@ export function Summary(props: {
       <ul class="results">
         {active.blocks.map((b: BlockLog) => (
           <li key={b.blockIndex}>
-            <strong>{blockTitle(content, session, b.blockIndex)}</strong>
+            <strong>{logBlockLabel(content, done, b)}</strong>
             <span>{blockResultText(b)}</span>
             <span class="meta">{FEEL_LABEL[b.feel]}</span>
           </li>
