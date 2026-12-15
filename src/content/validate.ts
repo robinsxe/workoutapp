@@ -1,4 +1,4 @@
-import type { Block, Content, WorkItem } from './types';
+import type { Block, Content, Session, WorkItem } from './types';
 
 function duplicates(ids: string[]): string[] {
   return ids.filter((id, index) => ids.indexOf(id) !== index);
@@ -61,12 +61,49 @@ export function validateContent(c: Content): string[] {
           errors.push(`Passet ${session.id} saknar antal för ${item.chainId}`);
         }
       }
+      errors.push(...wodErrors(session.id, block));
     }
   }
 
   for (const id of c.program.sessionIds) {
     if (!sessionIds.has(id)) errors.push(`Programmet ${c.program.id} pekar på okänt pass ${id}`);
   }
+  errors.push(...calibrationErrors(c));
 
+  return errors;
+}
+
+const MAX_WOD_ITEMS = 3;
+
+function wodErrors(sessionId: string, block: Block): string[] {
+  const errors: string[] = [];
+  const count: number = workItemsOf(block).length;
+  if (count > MAX_WOD_ITEMS) errors.push(`Passet ${sessionId} har ${String(count)} rörelser i en WOD, max ${String(MAX_WOD_ITEMS)}`);
+  if (count === 0) return errors;
+  if (block.kind === 'emom' && block.minutes % count !== 0) {
+    errors.push(`Passet ${sessionId}: EMOM på ${String(block.minutes)} min går inte jämnt ut på ${String(count)} rörelser`);
+  }
+  if (block.kind === 'interval' && block.rounds % count !== 0) {
+    errors.push(`Passet ${sessionId}: intervall med ${String(block.rounds)} rundor går inte jämnt ut på ${String(count)} rörelser`);
+  }
+  return errors;
+}
+
+function calibrationErrors(c: Content): string[] {
+  const errors: string[] = [];
+  const used: Set<string> = new Set();
+  for (const id of c.program.sessionIds) {
+    const session: Session | undefined = c.sessions.find((s: Session) => s.id === id);
+    if (session === undefined) continue;
+    for (const block of session.blocks) {
+      if (block.kind !== 'strength') continue;
+      if (!used.has(block.movementId) && !block.calibrate) {
+        errors.push(`Passet ${id} kör ${block.movementId} utan startmätning före`);
+      } else if (used.has(block.movementId) && block.calibrate) {
+        errors.push(`Passet ${id} har startmätning av ${block.movementId} fast lyftet redan körts`);
+      }
+      used.add(block.movementId);
+    }
+  }
   return errors;
 }
