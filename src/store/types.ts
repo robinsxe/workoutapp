@@ -29,7 +29,7 @@ export interface SessionLog {
   manual: boolean;
   blocks: BlockLog[];
 }
-export interface Settings { pointer: number; levels: Record<string, number>; lastExportAt: number | null }
+export interface Settings { pointer: number; levels: Record<string, number>; lastExportAt: number | null; programId?: string }
 
 export const DEFAULT_SETTINGS: Settings = { pointer: 0, levels: {}, lastExportAt: null };
 

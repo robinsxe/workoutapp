@@ -9,6 +9,7 @@ import {
   nextPointer,
   sessionFingerprint,
   setLevel,
+  settingsForProgram,
   skipPointer,
   startBlocks,
   submitLog,
@@ -368,6 +369,14 @@ describe('pekare', () => {
   });
   test('nextPointer: räknas inte → oförändrad', () => {
     expect(nextPointer(program, { ...settings, pointer: 1 }, { ...done, countsAsDone: false })).toBe(1);
+  });
+  test('settingsForProgram: platsen i ett annat program börjar om, nivåer och exporttid behålls', () => {
+    const old: Settings = { pointer: 2, levels: { pull: 1 }, lastExportAt: 7 };
+    const fresh: Settings = { pointer: 0, levels: { pull: 1 }, lastExportAt: 7, programId: 'p' };
+    expect(settingsForProgram(program, old)).toEqual(fresh);
+    expect(settingsForProgram(program, { ...old, programId: 'annat' })).toEqual(fresh);
+    const same: Settings = { ...old, programId: 'p' };
+    expect(settingsForProgram(program, same)).toBe(same);
   });
   test('skipPointer: +1, omslag och ogiltig pekare behandlas som 0', () => {
     expect(skipPointer(program, { ...settings, pointer: 0 })).toBe(1);

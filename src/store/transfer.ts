@@ -90,6 +90,7 @@ function isValidSettings(value: unknown): boolean {
   const levels: unknown = value['levels'];
   return (
     isNonNegativeInteger(value['pointer']) &&
+    optional(value['programId'], (v: unknown) => typeof v === 'string') &&
     isRecord(levels) &&
     Object.values(levels).every(isNonNegativeInteger) &&
     (value['lastExportAt'] === null || isFiniteNumber(value['lastExportAt']))

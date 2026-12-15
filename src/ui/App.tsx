@@ -9,6 +9,7 @@ import {
   finish,
   nextPointer,
   setLevel,
+  settingsForProgram,
   skipPointer,
   startBlocks,
   submitLog,
@@ -34,7 +35,7 @@ import { releaseWake, requestWake } from './wake';
 type View = 'home' | 'history' | 'settings';
 
 function freshSettings(): SettingsData {
-  return { ...DEFAULT_SETTINGS, levels: {} };
+  return settingsForProgram(content.program, { ...DEFAULT_SETTINGS, levels: {} });
 }
 
 export function App(props: { store: Store; updater: Updater }): JSX.Element {
@@ -86,7 +87,7 @@ export function App(props: { store: Store; updater: Updater }): JSX.Element {
       .then(([s, l, stored]: [SettingsData, SessionLog[], ActiveSession | null]) => {
         const dropped: boolean = stored !== null && checkActive(content, stored).state === 'drop';
         const a: ActiveSession | null = dropped ? null : stored;
-        setSettingsState(s);
+        setSettingsState(settingsForProgram(content.program, s));
         setLogs(l);
         activeRef.current = a;
         setActiveState(a);
@@ -299,7 +300,7 @@ export function App(props: { store: Store; updater: Updater }): JSX.Element {
           settings={settings}
           onSaveSettings={saveSettings}
           onExport={() => doExport(logs, settingsRef.current)}
-          onImport={(file: ExportFile) => replaceAll(file.logs, importedSettings(file))}
+          onImport={(file: ExportFile) => replaceAll(file.logs, settingsForProgram(content.program, importedSettings(file)))}
           onReset={() => {
             replaceAll([], freshSettings());
             updateActive(null);

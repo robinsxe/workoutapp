@@ -24,7 +24,7 @@ function file(overrides: Record<string, unknown>): string {
 
 test('export → parseImport ger tillbaka samma data', () => {
   const logs = [makeLog('a', 100), makeLog('b', 200)];
-  const settings: Settings = { pointer: 2, levels: { squat: 1 }, lastExportAt: 50 };
+  const settings: Settings = { pointer: 2, levels: { squat: 1 }, lastExportAt: 50, programId: 'p' };
   const exported = buildExport(logs, settings, 999);
   expect(exported.app).toBe('workoutapp');
   expect(exported.version).toBe(EXPORT_VERSION);
@@ -57,6 +57,7 @@ describe('parseImport avvisar', () => {
     ['decimal pointer', file({ settings: { ...DEFAULT_SETTINGS, pointer: 1.5 } })],
     ['levels med negativt värde', file({ settings: { ...DEFAULT_SETTINGS, levels: { a: -1 } } })],
     ['levels som lista', file({ settings: { ...DEFAULT_SETTINGS, levels: [] } })],
+    ['programId som tal', file({ settings: { ...DEFAULT_SETTINGS, programId: 3 } })],
     ['lastExportAt som text', file({ settings: { ...DEFAULT_SETTINGS, lastExportAt: 'igår' } })],
   ])('%s', (_name, text) => {
     const result = parseImport(text);
