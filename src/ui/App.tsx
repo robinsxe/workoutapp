@@ -244,6 +244,7 @@ export function App(props: { store: Store; updater: Updater }): JSX.Element {
             content={content}
             session={session}
             active={active}
+            logs={logs}
             now={now}
             onEvent={(event: BlockEvent) => withActive((a: ActiveSession, t: number) => dispatch(content, a, event, t))}
             onAbandon={endSession}

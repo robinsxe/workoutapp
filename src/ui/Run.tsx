@@ -4,6 +4,7 @@ import type { Block, Content, Movement, Session } from '../content/types';
 import { viewBlock, type BlockEvent, type BlockView } from '../engine/block';
 import type { ActiveSession } from '../flow/session';
 import { Figure } from '../rig/Figure';
+import type { SessionLog } from '../store/types';
 import { ArmButton } from './ArmButton';
 import { ClickShield } from './ClickShield';
 import {
@@ -15,6 +16,7 @@ import {
   itemLines,
   phaseKey,
   progressText,
+  strengthTarget,
   tapPrompt,
 } from './display';
 import { wakeHeld } from './wake';
@@ -23,6 +25,7 @@ export function Run(props: {
   content: Content;
   session: Session;
   active: ActiveSession;
+  logs: SessionLog[];
   now: number;
   onEvent: (event: BlockEvent) => void;
   onAbandon: (countsAsDone: boolean) => void;
@@ -36,7 +39,7 @@ export function Run(props: {
   const paused: boolean = active.blockState.pausedAt !== null;
   const movement: Movement | null = currentMovement(content, block, active.levels, view.itemIndex);
   const seconds: number = now / 1000;
-  const lines: string[] = itemLines(content, block, active.levels);
+  const lines: string[] = itemLines(content, block, active.levels, session.week);
   const prompt: string | null = tapPrompt(block, view);
 
   const tap = (e: PointerEvent): void => {
@@ -119,7 +122,7 @@ export function Run(props: {
               <p class="caption">{clockCaption(block, view)}</p>
               <p class="progress">{progressText(block, view)}</p>
               {block.kind === 'strength' ? (
-                <p class="items">{block.reps} reps</p>
+                <p class="items target">{strengthTarget(content, block, props.logs)}</p>
               ) : (
                 <ul class="items">
                   {lines.map((line: string, i: number) => (

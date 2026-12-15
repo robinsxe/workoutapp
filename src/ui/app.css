@@ -456,6 +456,12 @@ h3 {
   font-size: 4vh;
 }
 
+.items.target {
+  margin-top: 16px;
+  font-size: 7vh;
+  font-weight: 700;
+}
+
 .items li {
   display: flex;
   gap: 12px;

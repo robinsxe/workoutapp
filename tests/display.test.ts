@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { content } from './fixtures/sample';
-import type { Block, Content, Session } from '../src/content/types';
+import type { Block, Content, Movement, Session } from '../src/content/types';
 import type { BlockView } from '../src/engine/block';
 import type { BlockLog, SessionLog } from '../src/store/types';
 import { sessionFingerprint, type ActiveSession } from '../src/flow/session';
@@ -19,14 +19,18 @@ import {
   exportReminder,
   formatClock,
   formatKg,
+  formatLoad,
   itemLines,
   phaseKey,
+  prepLoadRows,
   progressText,
   sessionChanged,
   sessionMovementNames,
+  strengthTarget,
   suggestedSessionId,
   tapPrompt,
   weightHistory,
+  wodKg,
 } from '../src/ui/display';
 
 function session(id: string): Session {
@@ -384,4 +388,105 @@ describe('checkActive', () => {
 
 test('exportFileName uses the local date', () => {
   expect(exportFileName(new Date(2026, 11, 4, 23, 30).getTime())).toBe('traningslogg-2026-12-04.json');
+});
+
+const loaded: Content = {
+  ...content,
+  movements: [
+    ...content.movements,
+    { ...content.movements[0], id: 'back-squat', name: 'Back squat', load: { stepKg: 2.5, minKg: 20 } } as Movement,
+    { ...content.movements[0], id: 'front-squat', name: 'Front squat', load: { stepKg: 2.5, minKg: 20 } } as Movement,
+    { ...content.movements[0], id: 'kb-swing', name: 'Kettlebell swing', load: { stepKg: 4, minKg: 8, wodKg: [12, 16] } } as Movement,
+    { ...content.movements[0], id: 'db-thruster', name: 'Thruster (hantlar)', load: { stepKg: 2.5, minKg: 2.5, wodKg: [7.5, 10], pair: true } } as Movement,
+    { ...content.movements[0], id: 'thruster', name: 'Thruster', load: { stepKg: 2.5, minKg: 20, wodKg: [20, 30] } } as Movement,
+  ],
+  chains: [
+    ...content.chains,
+    { id: 'kb', name: 'Kettlebell', movementIds: ['kb-swing'] },
+    { id: 'thruster', name: 'Thruster', movementIds: ['db-thruster', 'thruster'] },
+  ],
+};
+
+function strengthBlock(movementId: string, calibrate: boolean = false): Extract<Block, { kind: 'strength' }> {
+  return { kind: 'strength', movementId, sets: 5, reps: 5, restSec: 120, calibrate };
+}
+
+function liftLog(movementId: string, weightKg: number): SessionLog {
+  return log(100, [{ blockIndex: 1, kind: 'strength', feel: 'ok', movementIds: [movementId], targetReps: 5, targetSets: 1, sets: [{ weightKg, reps: 3 }] }]);
+}
+
+test('formatLoad shows a pair of dumbbells as two times the weight', () => {
+  expect(formatLoad(12, { stepKg: 4, minKg: 8 })).toBe('12 kg');
+  expect(formatLoad(7.5, { stepKg: 2.5, minKg: 2.5, pair: true })).toBe('2 × 7,5 kg');
+});
+
+test('wodKg picks the weight for weeks 1–4 and 5–8', () => {
+  const load = { stepKg: 4, minKg: 8, wodKg: [12, 16] as [number, number] };
+  expect(wodKg(load, 1)).toBe(12);
+  expect(wodKg(load, 4)).toBe(12);
+  expect(wodKg(load, 5)).toBe(16);
+  expect(wodKg(load, 8)).toBe(16);
+  expect(wodKg({ stepKg: 4, minKg: 8 }, 1)).toBeNull();
+  expect(wodKg(null, 1)).toBeNull();
+});
+
+test('strengthTarget shows reps and today’s weight, or what to do without one', () => {
+  expect(strengthTarget(loaded, strengthBlock('back-squat'), [liftLog('back-squat', 42.5)])).toBe('5 reps · 42,5 kg');
+  expect(strengthTarget(loaded, strengthBlock('back-squat'), [])).toBe('5 reps · välj vikt');
+  expect(strengthTarget(loaded, strengthBlock('back-squat', true), [liftLog('back-squat', 42.5)])).toBe('5 reps · öka vikten');
+  expect(strengthTarget(loaded, strengthBlock('db-thruster'), [liftLog('db-thruster', 10)])).toBe('5 reps · 2 × 10 kg');
+  expect(strengthTarget(loaded, strengthBlock('air-squat'), [])).toBe('5 reps');
+});
+
+test('itemLines adds the WOD weight for the session week, at the chosen level', () => {
+  const wod: Block = {
+    kind: 'amrap',
+    minutes: 12,
+    items: [
+      { chainId: 'kb', reps: 15 },
+      { chainId: 'thruster', reps: 10 },
+      { chainId: 'squat', reps: 20 },
+    ],
+  };
+  expect(itemLines(loaded, wod, {}, 2)).toEqual(['15 Kettlebell swing · 12 kg', '10 Thruster (hantlar) · 2 × 7,5 kg', '20 Air squat']);
+  expect(itemLines(loaded, wod, { thruster: 1 }, 6)).toEqual(['15 Kettlebell swing · 16 kg', '10 Thruster · 30 kg', '20 Air squat']);
+  expect(itemLines(loaded, wod, {})).toEqual(['15 Kettlebell swing', '10 Thruster (hantlar)', '20 Air squat']);
+});
+
+test('prepLoadRows lists strength weights with the bar note once, then each loaded WOD movement once', () => {
+  const s: Session = {
+    id: 'w',
+    week: 2,
+    number: 1,
+    plannedMinutes: 50,
+    equipment: [],
+    blocks: [
+      strengthBlock('back-squat'),
+      strengthBlock('front-squat'),
+      { kind: 'amrap', minutes: 10, items: [{ chainId: 'kb', reps: 15 }, { chainId: 'thruster', reps: 10 }, { chainId: 'squat', reps: 10 }] },
+      { kind: 'emom', minutes: 8, items: [{ chainId: 'kb', reps: 10 }] },
+    ],
+  };
+  const logs: SessionLog[] = [liftLog('back-squat', 42.5)];
+  expect(prepLoadRows(loaded, s, {}, logs)).toEqual({
+    strength: ['Back squat: 42,5 kg totalt, stången väger 20 kg', 'Front squat: välj en vikt du klarar 5 reps med (totalvikt)'],
+    wod: ['WOD · Kettlebell swing: 12 kg', 'WOD · Thruster (hantlar): 2 × 7,5 kg'],
+  });
+  expect(prepLoadRows(loaded, s, { thruster: 1 }, logs).wod).toEqual(['WOD · Kettlebell swing: 12 kg', 'WOD · Thruster: 20 kg totalt']);
+  expect(prepLoadRows(loaded, { ...s, week: 5 }, {}, logs).wod).toEqual(['WOD · Kettlebell swing: 16 kg', 'WOD · Thruster (hantlar): 2 × 10 kg']);
+});
+
+test('prepLoadRows keeps the old texts for calibration and lighter loads', () => {
+  const s: Session = { ...session('s1'), blocks: [strengthBlock('goblet-squat', true), strengthBlock('back-squat', true)] };
+  expect(prepLoadRows(loaded, s, {}, []).strength).toEqual([
+    'Goblet squat: startmätning, öka vikten set för set',
+    'Back squat: startmätning, öka vikten set för set (totalvikt, stången väger 20 kg)',
+  ]);
+  expect(prepLoadRows(loaded, s, {}, [liftLog('back-squat', 40)]).strength).toEqual([
+    'Goblet squat: startmätning, öka vikten set för set',
+    'Back squat: startmätning, öka vikten set för set (förslag: 40 kg totalt, stången väger 20 kg)',
+  ]);
+  expect(prepLoadRows(content, session('s1'), {}, [])).toEqual({ strength: ['Goblet squat: startmätning, öka vikten set för set'], wod: [] });
+  const bodyweight: Session = { ...session('s1'), blocks: [strengthBlock('air-squat')] };
+  expect(prepLoadRows(content, bodyweight, {}, [])).toEqual({ strength: [], wod: [] });
 });

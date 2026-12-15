@@ -52,7 +52,7 @@ export function LogEntry(props: {
 
   const built = buildSets(rows);
   const extraReps: number | null = extra.trim() === '' ? null : parseCount(extra);
-  const lines: string[] = itemLines(content, block, active.levels);
+  const lines: string[] = itemLines(content, block, active.levels, session.week);
   const counts: AmrapCounts = amrapCounts(
     { rounds: roundsField, extraItems: itemsField },
     { rounds: result.rounds ?? 0, extraItems: result.extraItems ?? 0 },
