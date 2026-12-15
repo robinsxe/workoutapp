@@ -1,9 +1,10 @@
 import type { JSX } from 'preact';
 import { useErrorBoundary, useState } from 'preact/hooks';
 import { createIdbStore } from '../store/idb';
-import type { SessionLog, Settings, Store } from '../store/types';
+import type { Store } from '../store/types';
 import { App } from './App';
 import { ArmButton } from './ArmButton';
+import { exportFromStore } from './rescue';
 import { exportLog } from './share';
 import type { Updater } from './update';
 
@@ -16,13 +17,7 @@ export function Root(props: { updater: Updater }): JSX.Element {
   if (error === undefined) return <App store={store} updater={props.updater} />;
 
   const exportStored = async (): Promise<void> => {
-    try {
-      const [logs, settings]: [SessionLog[], Settings] = await Promise.all([store.getLogs(), store.getSettings()]);
-      const outcome: 'done' | 'cancelled' = await exportLog(logs, settings, Date.now());
-      setMessage(outcome === 'done' ? 'Loggen är exporterad.' : null);
-    } catch {
-      setMessage('Exporten misslyckades. Försök igen.');
-    }
+    setMessage(await exportFromStore(store, exportLog, Date.now()));
   };
 
   const discard = (): void => {

@@ -20,6 +20,8 @@ import {
   formatClock,
   formatKg,
   extraLabel,
+  finishedExport,
+  forTimeLogText,
   formatLoad,
   levelChains,
   itemLines,
@@ -514,4 +516,37 @@ test('extraLabel names what is counted for the movement the clock stopped in', (
   expect(extraLabel(wod, 3)).toBe('Sekunder');
   expect(extraLabel(wod, 4)).toBe('Reps');
   expect(extraLabel(block('s1', 1), 0)).toBe('Reps');
+});
+
+test('forTimeLogText says a skipped for-time block was aborted instead of showing its clock', () => {
+  expect(forTimeLogText({ timeMs: 754_000, capped: false })).toBe('12:34');
+  expect(forTimeLogText({ timeMs: 900_000, capped: true, rounds: 2 })).toBe('15:00 (maxtid)');
+  expect(forTimeLogText({ timeMs: 120_000, capped: false, rounds: 1, skipped: true })).toBe('Avbrutet efter 1 varv');
+  expect(forTimeLogText({ timeMs: 5_000, capped: false, skipped: true })).toBe('Avbrutet efter 0 varv');
+});
+
+describe('finishedExport', () => {
+  const summary: ActiveSession = {
+    logId: 'today',
+    sessionId: 's1',
+    manual: false,
+    startedAt: 10,
+    stage: 'summary',
+    blockIndex: 2,
+    blockState: null,
+    levels: {},
+    blocks: [],
+  };
+  const settings = { pointer: 0, levels: { pull: 1 }, lastExportAt: null };
+
+  test('exports the finished session with the pointer it will have after finishing', () => {
+    const exported = finishedExport(content.program, [log(5, [])], settings, summary, 99);
+    expect(exported.settings).toEqual({ pointer: 1, levels: { pull: 1 }, lastExportAt: null });
+    expect(exported.logs.map((l: SessionLog) => l.id)).toEqual(['l5', 'today']);
+    expect(exported.logs[1]).toMatchObject({ finished: true, countsAsDone: true, endedAt: 99 });
+  });
+
+  test('a manually chosen session leaves the pointer alone', () => {
+    expect(finishedExport(content.program, [], settings, { ...summary, manual: true }, 99).settings.pointer).toBe(0);
+  });
 });

@@ -1,8 +1,8 @@
 import { movementFor } from '../content/lookup';
 import type { Block, Chain, Content, Load, Movement, Program, Session, Unit, WorkItem } from '../content/types';
-import type { BlockView } from '../engine/block';
-import { sessionFingerprint, type ActiveSession } from '../flow/session';
-import { exportDue } from '../store/transfer';
+import type { BlockResult, BlockView } from '../engine/block';
+import { finish, nextPointer, sessionFingerprint, type ActiveSession } from '../flow/session';
+import { exportDue, logsForExport } from '../store/transfer';
 import type { BlockLog, Feel, SessionLog, SetLog, Settings } from '../store/types';
 import { suggestWeight } from '../suggest/strength';
 import { parseCount, parseKg } from './parse';
@@ -313,6 +313,25 @@ export function blockResultText(b: BlockLog): string {
     default:
       return 'genomfört';
   }
+}
+
+export function forTimeLogText(result: BlockResult): string {
+  if (result.skipped === true) return `Avbrutet efter ${String(result.rounds ?? 0)} varv`;
+  return `${formatClock(result.timeMs ?? 0, 'up')}${result.capped === true ? ' (maxtid)' : ''}`;
+}
+
+export function finishedExport(
+  program: Program,
+  logs: SessionLog[],
+  settings: Settings,
+  active: ActiveSession,
+  now: number,
+): { logs: SessionLog[]; settings: Settings } {
+  const finished: SessionLog = finish(active, true, now);
+  return {
+    logs: logsForExport(logs, finished),
+    settings: { ...settings, pointer: nextPointer(program, settings, finished) },
+  };
 }
 
 export interface WeightSeries {

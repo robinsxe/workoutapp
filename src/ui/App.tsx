@@ -15,10 +15,10 @@ import {
   type ActiveSession,
   type LogInput,
 } from '../flow/session';
-import { importedSettings, logsForExport, type ExportFile } from '../store/transfer';
+import { importedSettings, type ExportFile } from '../store/transfer';
 import { DEFAULT_SETTINGS, type SessionLog, type Settings as SettingsData, type Store } from '../store/types';
 import { ArmButton } from './ArmButton';
-import { brokenActiveText, checkActive, sessionChanged, wantsWake, type ActiveCheck } from './display';
+import { brokenActiveText, checkActive, finishedExport, sessionChanged, wantsWake, type ActiveCheck } from './display';
 import { History } from './History';
 import { Home } from './Home';
 import { canWrite, type LoadState } from './load';
@@ -160,10 +160,10 @@ export function App(props: { store: Store; updater: Updater }): JSX.Element {
     setView('home');
   };
 
-  const doExport = async (exported: SessionLog[]): Promise<string | null> => {
+  const doExport = async (exported: SessionLog[], exportedSettings: SettingsData): Promise<string | null> => {
     const t: number = Date.now();
     try {
-      const outcome: 'done' | 'cancelled' = await exportLog(exported, settingsRef.current, t);
+      const outcome: 'done' | 'cancelled' = await exportLog(exported, exportedSettings, t);
       if (outcome === 'cancelled') return null;
       saveSettings({ ...settingsRef.current, lastExportAt: t });
       return 'Loggen är exporterad.';
@@ -270,7 +270,10 @@ export function App(props: { store: Store; updater: Updater }): JSX.Element {
             active={active}
             settings={settings}
             onDone={() => endSession(true)}
-            onExport={() => doExport(logsForExport(logs, finish(active, true, Date.now())))}
+            onExport={() => {
+              const exported: { logs: SessionLog[]; settings: SettingsData } = finishedExport(content.program, logs, settingsRef.current, active, Date.now());
+              return doExport(exported.logs, exported.settings);
+            }}
           />
         );
         break;
@@ -294,7 +297,7 @@ export function App(props: { store: Store; updater: Updater }): JSX.Element {
           content={content}
           settings={settings}
           onSaveSettings={saveSettings}
-          onExport={() => doExport(logs)}
+          onExport={() => doExport(logs, settingsRef.current)}
           onImport={(file: ExportFile) => replaceAll(file.logs, importedSettings(file))}
           onReset={() => {
             replaceAll([], freshSettings());

@@ -12,7 +12,7 @@ import {
   currentMovement,
   extraLabel,
   FEEL_LABEL,
-  formatClock,
+  forTimeLogText,
   formatKg,
   itemLines,
   suggestedKg,
@@ -153,10 +153,7 @@ export function LogEntry(props: {
 
       {block.kind === 'fortime' && (
         <section>
-          <p class="big">
-            {formatClock(result.timeMs ?? 0, 'up')}
-            {result.capped === true ? ' (maxtid)' : ''}
-          </p>
+          <p class="big">{forTimeLogText(result)}</p>
         </section>
       )}
 
