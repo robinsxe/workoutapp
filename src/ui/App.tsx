@@ -28,6 +28,7 @@ import { Run } from './Run';
 import { Settings } from './Settings';
 import { exportLog } from './share';
 import { Summary } from './Summary';
+import { updateStatus, type Updater } from './update';
 import { releaseWake, requestWake } from './wake';
 
 type View = 'home' | 'history' | 'settings';
@@ -36,8 +37,8 @@ function freshSettings(): SettingsData {
   return { ...DEFAULT_SETTINGS, levels: {} };
 }
 
-export function App(props: { store: Store }): JSX.Element {
-  const { store } = props;
+export function App(props: { store: Store; updater: Updater }): JSX.Element {
+  const { store, updater } = props;
   const [loadState, setLoadState] = useState<LoadState>('loading');
   const [settings, setSettingsValue] = useState<SettingsData>(freshSettings);
   const [logs, setLogs] = useState<SessionLog[]>([]);
@@ -45,6 +46,7 @@ export function App(props: { store: Store }): JSX.Element {
   const [now, setNow] = useState<number>(Date.now);
   const [view, setView] = useState<View>('home');
   const [saveFailed, setSaveFailed] = useState<boolean>(false);
+  const [pendingWrites, setPendingWrites] = useState<number>(0);
   const activeRef = useRef<ActiveSession | null>(null);
   const loadRef = useRef<LoadState>('loading');
   const settingsRef = useRef<SettingsData>(settings);
@@ -61,7 +63,10 @@ export function App(props: { store: Store }): JSX.Element {
 
   const persist = (write: () => Promise<void>): void => {
     if (!canWrite(loadRef.current)) return;
-    write().catch(() => setSaveFailed(true));
+    setPendingWrites((n: number) => n + 1);
+    write()
+      .catch(() => setSaveFailed(true))
+      .finally(() => setPendingWrites((n: number) => n - 1));
   };
 
   const updateActive = (next: ActiveSession | null): void => {
@@ -113,6 +118,14 @@ export function App(props: { store: Store }): JSX.Element {
     if (wantWake) void requestWake();
     else releaseWake();
   }, [wantWake]);
+
+  useEffect(() => {
+    updater.status(
+      updateStatus({ ready: loadState === 'ready', sessionActive: active !== null, home: view === 'home', pendingWrites }),
+    );
+  }, [loadState, active === null, view, pendingWrites]);
+
+  useEffect(() => () => updater.status({ canCheck: false, canApply: false }), []);
 
   const withActive = (change: (a: ActiveSession, t: number) => ActiveSession): void => {
     const current: ActiveSession | null = activeRef.current;

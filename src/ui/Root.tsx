@@ -5,14 +5,15 @@ import type { SessionLog, Settings, Store } from '../store/types';
 import { App } from './App';
 import { ArmButton } from './ArmButton';
 import { exportLog } from './share';
+import type { Updater } from './update';
 
 const store: Store = createIdbStore();
 
-export function Root(): JSX.Element {
+export function Root(props: { updater: Updater }): JSX.Element {
   const [error, resetError]: [unknown, () => void] = useErrorBoundary();
   const [message, setMessage] = useState<string | null>(null);
 
-  if (error === undefined) return <App store={store} />;
+  if (error === undefined) return <App store={store} updater={props.updater} />;
 
   const exportStored = async (): Promise<void> => {
     try {
