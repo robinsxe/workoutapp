@@ -15,6 +15,7 @@ export interface ActiveSession {
   blockState: BlockState | null;
   levels: Record<string, number>;
   blocks: BlockLog[];
+  fingerprint?: string;
 }
 
 export interface LogInput {
@@ -51,6 +52,16 @@ function startNextOrSummary(content: Content, a: ActiveSession, now: number): Ac
   return { ...a, stage: 'block', blockIndex: nextIndex, blockState: startBlock(next, now) };
 }
 
+export function sessionFingerprint(session: Session): string {
+  const text: string = JSON.stringify(session);
+  let hash: number = 0x811c9dc5;
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return `${hash.toString(16).padStart(8, '0')}-${String(text.length)}`;
+}
+
 export function beginSession(content: Content, settings: Settings, sessionId: string, logId: string, now: number): ActiveSession {
   const session: Session = findSession(content, sessionId);
   const levels: Record<string, number> = {};
@@ -70,6 +81,7 @@ export function beginSession(content: Content, settings: Settings, sessionId: st
     blockState: null,
     levels,
     blocks: [],
+    fingerprint: sessionFingerprint(session),
   };
 }
 

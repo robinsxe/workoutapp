@@ -18,7 +18,7 @@ import {
 import { importedSettings, logsForExport, type ExportFile } from '../store/transfer';
 import { DEFAULT_SETTINGS, type SessionLog, type Settings as SettingsData, type Store } from '../store/types';
 import { ArmButton } from './ArmButton';
-import { brokenActiveText, sessionChanged, wantsWake } from './display';
+import { brokenActiveText, checkActive, sessionChanged, wantsWake, type ActiveCheck } from './display';
 import { History } from './History';
 import { Home } from './Home';
 import { canWrite, type LoadState } from './load';
@@ -83,12 +83,15 @@ export function App(props: { store: Store; updater: Updater }): JSX.Element {
   const load = (): void => {
     enterLoadState('loading');
     Promise.all([store.getSettings(), store.getLogs(), store.getActive<ActiveSession>()])
-      .then(([s, l, a]: [SettingsData, SessionLog[], ActiveSession | null]) => {
+      .then(([s, l, stored]: [SettingsData, SessionLog[], ActiveSession | null]) => {
+        const dropped: boolean = stored !== null && checkActive(content, stored).state === 'drop';
+        const a: ActiveSession | null = dropped ? null : stored;
         setSettingsState(s);
         setLogs(l);
         activeRef.current = a;
         setActiveState(a);
         enterLoadState('ready');
+        if (dropped) persist(() => store.setActive(null));
       })
       .catch(() => enterLoadState('failed'));
   };
@@ -196,14 +199,21 @@ export function App(props: { store: Store; updater: Updater }): JSX.Element {
 
   if (active !== null) {
     const session: Session | undefined = content.sessions.find((s: Session) => s.id === active.sessionId);
-    const problem: string | null = brokenActiveText(content, active);
-    if (session === undefined || problem !== null) {
+    const check: ActiveCheck = checkActive(content, active);
+    if (session === undefined || check.state !== 'ok') {
       return (
         <div class="app">
           {banner}
           <div class="screen">
-            <p>{problem}</p>
-            <ArmButton label="Släng passet" armedLabel="Tryck igen för att slänga passet" onConfirm={discardActive} />
+            <p>{check.state === 'broken' ? check.text : 'Passet har ändrats sedan det startades.'}</p>
+            <div class="row">
+              {check.state === 'broken' && check.canSave && (
+                <button type="button" class="primary" onClick={() => endSession(false)}>
+                  Spara det som loggats
+                </button>
+              )}
+              <ArmButton label="Släng passet" armedLabel="Tryck igen för att slänga passet" onConfirm={discardActive} />
+            </div>
           </div>
         </div>
       );

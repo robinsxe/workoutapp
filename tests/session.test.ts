@@ -7,6 +7,7 @@ import {
   dispatch,
   finish,
   nextPointer,
+  sessionFingerprint,
   setLevel,
   skipPointer,
   startBlocks,
@@ -110,6 +111,7 @@ describe('beginSession', () => {
       blockState: null,
       levels: { pull: 1 },
       blocks: [],
+      fingerprint: sessionFingerprint(reload),
     });
     expect(beginSession(content, settings, 'full', 'x', 0).manual).toBe(false);
   });
@@ -247,6 +249,26 @@ describe('passets gång', () => {
     expect(log.finished).toBe(true);
     expect(log.countsAsDone).toBe(true);
     expect(log.blocks).toHaveLength(2);
+  });
+});
+
+describe('sessionFingerprint', () => {
+  test('samma innehåll ger samma sträng, ändrat innehåll en annan', () => {
+    expect(sessionFingerprint(structuredClone(full))).toBe(sessionFingerprint(full));
+    expect(sessionFingerprint(reload)).not.toBe(sessionFingerprint(full));
+    const fewer: Session = { ...full, blocks: full.blocks.slice(0, 2) };
+    expect(sessionFingerprint(fewer)).not.toBe(sessionFingerprint(full));
+    const heavier: Session = {
+      ...full,
+      blocks: full.blocks.map((b) => (b.kind === 'strength' ? { ...b, reps: 6 } : b)),
+    };
+    expect(sessionFingerprint(heavier)).not.toBe(sessionFingerprint(full));
+  });
+
+  test('fingeravtrycket följer med genom passet och överlever JSON', () => {
+    const a: ActiveSession = playFull();
+    expect(a.fingerprint).toBe(sessionFingerprint(full));
+    expect(roundTrip(a).fingerprint).toBe(a.fingerprint);
   });
 });
 

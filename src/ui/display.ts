@@ -1,7 +1,7 @@
 import { movementFor } from '../content/lookup';
 import type { Block, Content, Movement, Program, Session, Unit, WorkItem } from '../content/types';
 import type { BlockView } from '../engine/block';
-import type { ActiveSession } from '../flow/session';
+import { sessionFingerprint, type ActiveSession } from '../flow/session';
 import { exportDue } from '../store/transfer';
 import type { BlockLog, Feel, SessionLog, SetLog, Settings } from '../store/types';
 import { suggestWeight } from '../suggest/strength';
@@ -271,11 +271,24 @@ export function wantsWake(active: ActiveSession | null): boolean {
 export function brokenActiveText(content: Content, active: ActiveSession): string | null {
   const session: Session | undefined = content.sessions.find((s: Session) => s.id === active.sessionId);
   if (session === undefined) return `Passet ${active.sessionId} finns inte längre i programmet.`;
+  if (active.fingerprint !== undefined && active.fingerprint !== sessionFingerprint(session)) {
+    return `Passet ${active.sessionId} har ändrats i en ny version av appen sedan det startades.`;
+  }
   const needsBlock: boolean = active.stage === 'block' || active.stage === 'log';
   if (needsBlock && session.blocks[active.blockIndex] === undefined) {
     return `Passet ${active.sessionId} har ändrats och block ${String(active.blockIndex + 1)} finns inte längre.`;
   }
   return null;
+}
+
+export type ActiveCheck = { state: 'ok' } | { state: 'drop' } | { state: 'broken'; text: string; canSave: boolean };
+
+export function checkActive(content: Content, active: ActiveSession): ActiveCheck {
+  const text: string | null = brokenActiveText(content, active);
+  if (text === null) return { state: 'ok' };
+  const session: Session | undefined = content.sessions.find((s: Session) => s.id === active.sessionId);
+  if (session !== undefined && active.stage === 'prep' && active.blocks.length === 0) return { state: 'drop' };
+  return { state: 'broken', text, canSave: active.blocks.length > 0 };
 }
 
 export function exportFileName(now: number): string {

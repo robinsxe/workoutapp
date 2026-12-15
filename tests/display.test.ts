@@ -1,13 +1,14 @@
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { content } from './fixtures/sample';
 import type { Block, Content, Session } from '../src/content/types';
 import type { BlockView } from '../src/engine/block';
 import type { BlockLog, SessionLog } from '../src/store/types';
-import type { ActiveSession } from '../src/flow/session';
+import { sessionFingerprint, type ActiveSession } from '../src/flow/session';
 import {
   amrapCounts,
   armPress,
   brokenActiveText,
+  checkActive,
   wantsWake,
   blockResultText,
   blockTitle,
@@ -327,6 +328,58 @@ test('brokenActiveText reports a missing session, or a missing block in stages t
   expect(brokenActiveText(content, active('s1', 'block', count - 1))).toBeNull();
   expect(brokenActiveText(content, active('s1', 'prep', count))).toBeNull();
   expect(brokenActiveText(content, active('s1', 'summary', count))).toBeNull();
+});
+
+describe('checkActive', () => {
+  const active = (partial: Partial<ActiveSession>): ActiveSession => ({
+    logId: 'l',
+    sessionId: 's1',
+    manual: false,
+    startedAt: 0,
+    stage: 'block',
+    blockIndex: 1,
+    blockState: null,
+    levels: {},
+    blocks: [],
+    ...partial,
+  });
+  const logged: BlockLog = { blockIndex: 1, kind: 'strength', feel: 'ok', movementIds: ['goblet-squat'], sets: [] };
+  const current: string = sessionFingerprint(session('s1'));
+
+  test('ett pass med samma innehåll, eller ett gammalt pass utan fingeravtryck, är ok', () => {
+    expect(checkActive(content, active({ fingerprint: current }))).toEqual({ state: 'ok' });
+    expect(checkActive(content, active({}))).toEqual({ state: 'ok' });
+  });
+
+  test('ändrat innehåll i prep utan loggade block släpps tyst', () => {
+    expect(checkActive(content, active({ stage: 'prep', blockIndex: 0, fingerprint: 'gammal' }))).toEqual({ state: 'drop' });
+  });
+
+  test('ändrat innehåll mitt i passet visar problemet och erbjuder att spara det loggade', () => {
+    expect(checkActive(content, active({ stage: 'log', fingerprint: 'gammal', blocks: [logged] }))).toEqual({
+      state: 'broken',
+      text: 'Passet s1 har ändrats i en ny version av appen sedan det startades.',
+      canSave: true,
+    });
+    expect(checkActive(content, active({ stage: 'summary', fingerprint: 'gammal', blocks: [logged] }))).toMatchObject({
+      state: 'broken',
+      canSave: true,
+    });
+  });
+
+  test('utan loggade block finns inget att spara', () => {
+    expect(checkActive(content, active({ fingerprint: 'gammal' }))).toMatchObject({ state: 'broken', canSave: false });
+  });
+
+  test('borttaget pass eller block visar problemet, med spara när något är loggat', () => {
+    expect(checkActive(content, active({ sessionId: 'gone', blocks: [logged] }))).toEqual({
+      state: 'broken',
+      text: 'Passet gone finns inte längre i programmet.',
+      canSave: true,
+    });
+    expect(checkActive(content, active({ sessionId: 'gone', stage: 'prep' }))).toMatchObject({ state: 'broken', canSave: false });
+    expect(checkActive(content, active({ blockIndex: 9, blocks: [logged] }))).toMatchObject({ state: 'broken', canSave: true });
+  });
 });
 
 test('exportFileName uses the local date', () => {
