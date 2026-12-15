@@ -10,6 +10,7 @@ import {
   blockTitle,
   buildSets,
   currentMovement,
+  extraLabel,
   FEEL_LABEL,
   formatClock,
   formatKg,
@@ -138,7 +139,7 @@ export function LogEntry(props: {
           {doneItems > 0 && <p>Klart i sista varvet: {lines.slice(0, doneItems).join(', ')}</p>}
           {interrupted !== null && (
             <label class="field">
-              Reps av {interrupted.name} när tiden tog slut
+              {extraLabel(block, doneItems)} av {interrupted.name} när tiden tog slut
               <input
                 class={extra.trim() !== '' && extraReps === null ? 'invalid' : ''}
                 inputMode="numeric"

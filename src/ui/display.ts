@@ -67,6 +67,13 @@ export function strengthTarget(content: Content, block: Extract<Block, { kind: '
 }
 
 const UNIT_TEXT: Record<Unit, string> = { reps: '', m: ' m', kcal: ' kcal', s: ' s' };
+const UNIT_LABEL: Record<Unit, string> = { reps: 'Reps', m: 'Meter', kcal: 'Kalorier', s: 'Sekunder' };
+const UNIT_SHORT: Record<Unit, string> = { reps: 'reps', m: 'm', kcal: 'kcal', s: 's' };
+
+export function extraLabel(block: Block, itemIndex: number): string {
+  if (block.kind === 'strength' || block.kind === 'warmup') return UNIT_LABEL.reps;
+  return UNIT_LABEL[block.items[itemIndex]?.unit ?? 'reps'];
+}
 
 function itemText(item: WorkItem, movement: Movement, week: number | undefined): string {
   const kg: number | null = week === undefined ? null : wodKg(movement.load, week);
@@ -296,7 +303,7 @@ export function blockResultText(b: BlockLog): string {
     }
     case 'amrap': {
       const base: string = roundsText(b.rounds ?? 0, b.extraItems ?? 0);
-      return b.extraReps === undefined ? base : `${base} + ${String(b.extraReps)} reps`;
+      return b.extraReps === undefined ? base : `${base} + ${String(b.extraReps)} ${UNIT_SHORT[b.extraUnit ?? 'reps']}`;
     }
     case 'fortime': {
       if (b.skipped === true) return `avbruten efter ${String(b.rounds ?? 0)} varv`;

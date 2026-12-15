@@ -1,5 +1,5 @@
 import { movementFor } from '../content/lookup';
-import type { Block, Content, Program, Session } from '../content/types';
+import type { Block, Content, Program, Session, Unit } from '../content/types';
 import { advance, resultOf, startBlock, type BlockEvent, type BlockState } from '../engine/block';
 import type { BlockLog, Feel, SessionLog, SetLog, Settings } from '../store/types';
 
@@ -127,7 +127,11 @@ export function submitLog(content: Content, a: ActiveSession, input: LogInput, n
   if (timeMs !== undefined) entry.timeMs = timeMs;
   if (capped !== undefined) entry.capped = capped;
   if (skipped !== undefined) entry.skipped = skipped;
-  if (input.extraReps !== undefined) entry.extraReps = input.extraReps;
+  if (input.extraReps !== undefined) {
+    entry.extraReps = input.extraReps;
+    const unit: Unit = extraUnitFor(block, loggedExtraItems ?? 0);
+    if (unit !== 'reps') entry.extraUnit = unit;
+  }
   if (block.kind === 'strength') {
     entry.targetReps = block.reps;
     entry.targetSets = block.sets;
@@ -135,6 +139,11 @@ export function submitLog(content: Content, a: ActiveSession, input: LogInput, n
     entry.sets = input.sets ?? [];
   }
   return startNextOrSummary(content, { ...a, blocks: [...a.blocks, entry] }, now);
+}
+
+function extraUnitFor(block: Block, itemIndex: number): Unit {
+  if (block.kind === 'strength' || block.kind === 'warmup') return 'reps';
+  return block.items[itemIndex]?.unit ?? 'reps';
 }
 
 function movementIdsFor(content: Content, block: Block, levels: Record<string, number>): string[] {

@@ -19,6 +19,7 @@ import {
   exportReminder,
   formatClock,
   formatKg,
+  extraLabel,
   formatLoad,
   levelChains,
   itemLines,
@@ -234,6 +235,10 @@ test('blockResultText describes each kind of result', () => {
   expect(blockResultText({ ...base, kind: 'strength', sets: [] })).toBe('inga set loggade');
   expect(blockResultText({ ...base, kind: 'amrap', rounds: 3, extraItems: 1, extraReps: 4 })).toBe('3 varv + 1 rörelse + 4 reps');
   expect(blockResultText({ ...base, kind: 'amrap', rounds: 3, extraItems: 0 })).toBe('3 varv');
+  expect(blockResultText({ ...base, kind: 'amrap', rounds: 3, extraItems: 1, extraReps: 120, extraUnit: 'm' })).toBe('3 varv + 1 rörelse + 120 m');
+  expect(blockResultText({ ...base, kind: 'amrap', rounds: 3, extraItems: 1, extraReps: 9, extraUnit: 'kcal' })).toBe('3 varv + 1 rörelse + 9 kcal');
+  expect(blockResultText({ ...base, kind: 'amrap', rounds: 3, extraItems: 1, extraReps: 20, extraUnit: 's' })).toBe('3 varv + 1 rörelse + 20 s');
+  expect(blockResultText({ ...base, kind: 'amrap', rounds: 3, extraItems: 1, extraReps: 4, extraUnit: 'reps' })).toBe('3 varv + 1 rörelse + 4 reps');
   expect(blockResultText({ ...base, kind: 'fortime', timeMs: 754_000, capped: false })).toBe('12:34');
   expect(blockResultText({ ...base, kind: 'fortime', timeMs: 900_000, capped: true, rounds: 2, extraItems: 1 })).toBe(
     'maxtid 15:00, 2 varv + 1 rörelse',
@@ -495,4 +500,18 @@ test('prepLoadRows keeps the old texts for calibration and lighter loads', () =>
 test('levelChains keeps only chains with more than one level, in the given order', () => {
   expect(levelChains(content.chains).map((c) => c.id)).toEqual(['pull', 'burpee']);
   expect(levelChains([])).toEqual([]);
+});
+
+test('extraLabel names what is counted for the movement the clock stopped in', () => {
+  const wod: Block = {
+    kind: 'amrap',
+    minutes: 10,
+    items: [{ chainId: 'pull', reps: 5 }, { chainId: 'squat', reps: 200, unit: 'm' }, { chainId: 'squat', reps: 10, unit: 'kcal' }, { chainId: 'squat', reps: 30, unit: 's' }],
+  };
+  expect(extraLabel(wod, 0)).toBe('Reps');
+  expect(extraLabel(wod, 1)).toBe('Meter');
+  expect(extraLabel(wod, 2)).toBe('Kalorier');
+  expect(extraLabel(wod, 3)).toBe('Sekunder');
+  expect(extraLabel(wod, 4)).toBe('Reps');
+  expect(extraLabel(block('s1', 1), 0)).toBe('Reps');
 });

@@ -71,8 +71,25 @@ const forTime: Session = {
   equipment: [],
   blocks: [{ kind: 'fortime', rounds: 3, capMinutes: 5, items: [{ chainId: 'pull', reps: 5 }] }],
 };
+const meters: Session = {
+  id: 'meters',
+  week: 1,
+  number: 5,
+  plannedMinutes: 10,
+  equipment: [],
+  blocks: [
+    {
+      kind: 'amrap',
+      minutes: 10,
+      items: [
+        { chainId: 'pull', reps: 5 },
+        { chainId: 'squat', reps: 200, unit: 'm' },
+      ],
+    },
+  ],
+};
 const program: Program = { id: 'p', sessionIds: ['full', 'reload', 'warmup-last'] };
-const content: Content = { ...sample, sessions: [full, reload, warmupLast, forTime], program };
+const content: Content = { ...sample, sessions: [full, reload, warmupLast, forTime, meters], program };
 const settings: Settings = { pointer: 0, levels: { pull: 1, unused: 3 }, lastExportAt: null };
 
 function deepFreeze<T>(value: T): T {
@@ -190,6 +207,18 @@ describe('passets gång', () => {
     expect(corrected.blocks[0]).toMatchObject({ rounds: 4, extraItems: 0 });
     const engine: ActiveSession = submitLog(content, a, { feel: 'ok' }, 31_000);
     expect(engine.blocks[0]).toMatchObject({ rounds: 0, extraItems: 1 });
+  });
+
+  test('AMRAP: extraReps får enheten från rörelsen som pågick, reps lagras som förut', () => {
+    let a: ActiveSession = startBlocks(content, beginSession(content, settings, 'meters', 'l', 0), 0);
+    a = dispatch(content, a, { type: 'tick' }, 10_000);
+    a = dispatch(content, a, { type: 'skip' }, 30_000);
+    const inMeters: ActiveSession = submitLog(content, a, { feel: 'ok', rounds: 2, extraItems: 1, extraReps: 120 }, 31_000);
+    expect(inMeters.blocks[0]).toMatchObject({ rounds: 2, extraItems: 1, extraReps: 120, extraUnit: 'm' });
+    const inReps: ActiveSession = submitLog(content, a, { feel: 'ok', rounds: 2, extraItems: 0, extraReps: 3 }, 31_000);
+    expect(inReps.blocks[0]).not.toHaveProperty('extraUnit');
+    const none: ActiveSession = submitLog(content, a, { feel: 'ok', rounds: 2, extraItems: 1 }, 31_000);
+    expect(none.blocks[0]).not.toHaveProperty('extraUnit');
   });
 
   test('fortime som hoppas över före sista varvet loggas som avbrutet', () => {

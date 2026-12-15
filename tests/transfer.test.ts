@@ -102,6 +102,8 @@ describe('parseImport avvisar', () => {
     ['timeMs som text', { ...goodBlock, kind: 'fortime', timeMs: '12:00' }],
     ['capped som tal', { ...goodBlock, kind: 'fortime', capped: 1 }],
     ['skipped som text', { ...goodBlock, kind: 'fortime', skipped: 'ja' }],
+    ['okänd extraUnit', { ...goodBlock, kind: 'amrap', extraReps: 3, extraUnit: 'mil' }],
+    ['extraUnit som tal', { ...goodBlock, kind: 'amrap', extraReps: 3, extraUnit: 1 }],
   ])('trasigt block: %s', (_name, block) => {
     expect(parseImport(withBlock(block))).toEqual({ ok: false, error: 'Ett pass i filen har ett trasigt block' });
   });
@@ -122,6 +124,7 @@ test('parseImport godtar alla blocksorter med och utan valfria fält, även äld
     { blockIndex: 0, kind: 'strength', feel: 'easy', movementIds: ['squat'], calibrate: true, targetReps: 5, sets: [] },
     { blockIndex: 1, kind: 'strength', feel: 'ok', movementIds: ['squat'], targetReps: 5, targetSets: 3, sets: [{ weightKg: 42.5, reps: 0 }] },
     { blockIndex: 2, kind: 'amrap', feel: 'hard', movementIds: ['a', 'b'], rounds: 3, extraItems: 1, extraReps: 4 },
+    { blockIndex: 6, kind: 'amrap', feel: 'ok', movementIds: ['a', 'row'], rounds: 2, extraItems: 1, extraReps: 150, extraUnit: 'm' },
     { blockIndex: 3, kind: 'fortime', feel: 'ok', movementIds: ['a'], timeMs: 120_000, capped: false, rounds: 1, extraItems: 0, skipped: true },
     { blockIndex: 4, kind: 'emom', feel: 'ok', movementIds: [] },
     { blockIndex: 5, kind: 'interval', feel: 'ok', movementIds: ['a'] },
