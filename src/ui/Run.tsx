@@ -18,6 +18,7 @@ import {
   progressText,
   strengthTarget,
   tapPrompt,
+  visibleFrom,
 } from './display';
 import { wakeHeld } from './wake';
 
@@ -40,6 +41,7 @@ export function Run(props: {
   const movement: Movement | null = currentMovement(content, block, active.levels, view.itemIndex);
   const seconds: number = now / 1000;
   const lines: string[] = itemLines(content, block, active.levels, session.week);
+  const from: number = visibleFrom(block, view);
   const prompt: string | null = tapPrompt(block, view);
 
   const tap = (e: PointerEvent): void => {
@@ -125,9 +127,9 @@ export function Run(props: {
                 <p class="items target">{strengthTarget(content, block, props.logs)}</p>
               ) : (
                 <ul class="items">
-                  {lines.map((line: string, i: number) => (
-                    <li key={i} class={i === view.itemIndex ? 'current' : ''}>
-                      <span class="marker">{i === view.itemIndex ? '▸' : ''}</span>
+                  {lines.slice(from).map((line: string, i: number) => (
+                    <li key={from + i} class={from + i === view.itemIndex ? 'current' : ''}>
+                      <span class="marker">{from + i === view.itemIndex ? '▸' : ''}</span>
                       {line}
                     </li>
                   ))}

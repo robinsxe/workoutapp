@@ -2,6 +2,9 @@ import { expect, test } from 'vitest';
 import { estimateMinutes, FORTIME_SHARE } from '../src/content/estimate';
 import { EQ } from '../src/content/program/parts';
 import { content } from '../src/content/sessions';
+import { nextPointer, settingsForProgram } from '../src/flow/session';
+import { DEFAULT_SETTINGS, type BlockLog, type SessionLog, type Settings } from '../src/store/types';
+import { suggestedKg } from '../src/ui/display';
 import type { Block, Chain, Session, WorkItem } from '../src/content/types';
 
 type Wod = Exclude<Block, { kind: 'warmup' } | { kind: 'strength' }>;
@@ -335,3 +338,35 @@ test('utrustningen täcker alla nivåer i passets kedjor och inget annat', () =>
 });
 
 test('inga kilon skrivs i passen', () => expect(JSON.stringify(content.sessions)).not.toMatch(/\d\s*kg/i));
+
+test('tekniktips och skalning får plats på skärmen', () => {
+  for (const m of content.movements) {
+    expect(m.cue.length, `${m.id} cue`).toBeLessThanOrEqual(49);
+    expect(m.scalingNote.length, `${m.id} skalning`).toBeLessThanOrEqual(95);
+  }
+});
+
+test('när programmet börjar om efter pass 24 sänks ingen vikt av startmätningen', () => {
+  let settings: Settings = settingsForProgram(content.program, DEFAULT_SETTINGS);
+  const logs: SessionLog[] = [];
+  const latest: Map<string, number> = new Map();
+  for (let i = 0; i < 48; i += 1) {
+    const sessionId: string = content.program.sessionIds[settings.pointer]!;
+    const s: Session = content.sessions.find((x: Session) => x.id === sessionId)!;
+    const blocks: BlockLog[] = [];
+    s.blocks.forEach((b: Block, blockIndex: number) => {
+      if (b.kind !== 'strength') return;
+      const weightKg: number = suggestedKg(content, b, logs) ?? 60;
+      if (i >= 24) expect(weightKg, `${s.id} ${b.movementId}`).toBeGreaterThanOrEqual(latest.get(b.movementId)!);
+      latest.set(b.movementId, weightKg);
+      blocks.push({
+        blockIndex, kind: 'strength', feel: 'ok', movementIds: [b.movementId], calibrate: b.calibrate,
+        targetReps: b.reps, targetSets: b.sets, sets: Array.from({ length: b.sets }, () => ({ weightKg, reps: b.reps })),
+      });
+    });
+    const log: SessionLog = { id: String(i), sessionId, startedAt: i, endedAt: i + 1, finished: true, countsAsDone: true, manual: false, blocks };
+    logs.push(log);
+    settings = { ...settings, pointer: nextPointer(content.program, settings, log) };
+  }
+  expect(settings.pointer).toBe(0);
+});

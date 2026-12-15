@@ -151,10 +151,10 @@ Appen räknar alltså rörelser och varv, aldrig enskilda reps. När en AMRAP ta
 **[Förslag]** Första versionen har ett fast nybörjarprogram: åtta veckor, tre pass per vecka, 24 pass.
 
 - Passen körs i ordning. Appen håller reda på nästa pass, inte på datum.
-- De två första passen innehåller en startmätning. För varje styrkelyft: set om fem reps med stigande vikt tills tekniken eller farten börjar tappa. Robin loggar den sista vikt som kändes bra, och programmet startar på ungefär 85 procent av den. För skalningskedjorna väljer Robin startnivå själv efter att ha sett varianterna. Startmätningen använder samma skärmar som vanlig styrka, inget eget flöde.
+- Varje styrkelyft har en startmätning första gången det förekommer: back squat, strict press, marklyft och skivstångsrodd i vecka 1, push press i vecka 5 och front squat i vecka 6. Mätningen går till så här: set om fem reps med stigande vikt tills tekniken eller farten börjar tappa. Robin loggar den sista vikt som kändes bra, och programmet startar på ungefär 85 procent av den. För skalningskedjorna väljer Robin startnivå själv efter att ha sett varianterna. Startmätningen använder samma skärmar som vanlig styrka, inget eget flöde.
 - Över en vecka balanseras tryck, drag, ben och kondition.
 - Styrkan följer enkel linjär ökning per lyft, oavsett hur många pass som ligger emellan: klarade alla set → lite tyngre nästa gång samma lyft kommer. Missat set → samma vikt nästa gång. Missat på samma vikt två gånger i rad → ungefär tio procent lättare.
-- Efter pass 24 börjar programmet om från vecka 1 med de vikter och nivåer loggen då visar, tills en senare version kan generera nya pass.
+- Efter pass 24 börjar programmet om från vecka 1 med de vikter och nivåer loggen då visar (startmätningens stigande set går då upp till den vikten och ändrar den inte), tills en senare version kan generera nya pass.
 
 Claude skriver programmet och Robin granskar det innan det läggs in. Programmets innehåll är en egen leverans, se avsnitt 9.
 

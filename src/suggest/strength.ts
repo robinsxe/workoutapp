@@ -24,21 +24,27 @@ function clearedAllSets(block: BlockLog): boolean {
   return target !== undefined && sets.every((s) => s.reps >= target);
 }
 
-export function suggestWeight(movementId: string, load: Load, logs: SessionLog[]): number | null {
-  const blocks: BlockLog[] = [...logs]
+function liftedBlocks(movementId: string, logs: SessionLog[]): BlockLog[] {
+  return [...logs]
     .sort((a: SessionLog, b: SessionLog) => a.endedAt - b.endedAt)
     .flatMap((log: SessionLog) => log.blocks)
     .filter(
       (b: BlockLog) =>
         b.kind === 'strength' && b.movementIds.includes(movementId) && liftedSets(b).length > 0,
     );
+}
+
+export function hasWorkingWeight(movementId: string, logs: SessionLog[]): boolean {
+  return liftedBlocks(movementId, logs).some((b: BlockLog) => b.calibrate !== true);
+}
+
+export function suggestWeight(movementId: string, load: Load, logs: SessionLog[]): number | null {
+  const blocks: BlockLog[] = liftedBlocks(movementId, logs);
   const latest: BlockLog | undefined = blocks[blocks.length - 1];
   if (latest === undefined) return null;
-  if (latest.calibrate === true) return roundToStep(blockWeight(latest) * CONFIG.startFactor, load);
-
   const counted: BlockLog[] = blocks.filter((b: BlockLog) => b.calibrate !== true);
   const last: BlockLog | undefined = counted[counted.length - 1];
-  if (last === undefined) return null;
+  if (last === undefined) return roundToStep(blockWeight(latest) * CONFIG.startFactor, load);
   const weight: number = blockWeight(last);
   if (clearedAllSets(last)) return roundToStep(weight + load.stepKg, load);
 

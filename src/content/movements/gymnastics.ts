@@ -40,28 +40,36 @@ const stepBack: Pose = {
   hip: [-14, 40], lean: 72, head: -30, hand: [42, 3], ankle: [0, 4], foot: 0,
   far: { ankle: [-95, 15], foot: -76 },
 };
+const STEP_FOOT = { ankle: [-50, 28] as Vec, foot: -40 };
+const footBack: Pose = { ...stepBack, hip: [-14, 46], lean: 70, far: STEP_FOOT };
+const nearFootIn: Pose = { ...stepBack, hip: [-14, 46], lean: 70, ...STEP_FOOT, far: { ankle: [0, 4], foot: 0 } };
+const feetBack: Pose = { ...crouchPose, hip: [-14, 46], ...STEP_FOOT };
 const stepIn: Pose = { ...stepBack, ankle: [-95, 15], foot: -76, far: { ankle: [0, 4], foot: 0 } };
 
 const burpeeStepFrames: Keyframe[] = [
   { dur: 0.7, pose: standPose },
   { dur: 0.4, pose: standPose },
   { dur: 0.6, pose: crouchPose },
-  { dur: 0.5, pose: stepBack },
+  { dur: 0.25, pose: footBack },
+  { dur: 0.25, pose: stepBack },
   { dur: 0.5, pose: plankPose },
   { dur: 0.6, pose: burpeeFloor },
   { dur: 0.6, pose: plankPose },
   { dur: 0.5, pose: stepIn },
-  { dur: 0.5, pose: crouchPose },
+  { dur: 0.25, pose: nearFootIn },
+  { dur: 0.25, pose: crouchPose },
 ];
 
 const burpeeFrames: Keyframe[] = [
   { dur: 0.35, pose: standPose },
   { dur: 0.3, pose: standPose },
   { dur: 0.5, pose: crouchPose },
-  { dur: 0.35, pose: plankPose },
+  { dur: 0.17, pose: feetBack },
+  { dur: 0.18, pose: plankPose },
   { dur: 0.5, pose: burpeeFloor },
   { dur: 0.5, pose: plankPose },
-  { dur: 0.35, pose: crouchPose },
+  { dur: 0.17, pose: feetBack },
+  { dur: 0.18, pose: crouchPose },
   { dur: 0.45, pose: { hip: [0, 118], lean: 0, head: 0, hand: [2, 230.5], ankle: [0, 29], foot: -45 } },
 ];
 
@@ -172,7 +180,7 @@ export const gymnasticsMovements: Movement[] = [
     frames: ringRowFrames,
     props: ringProps,
     cue: 'Spänd kropp, dra bröstet till ringarna',
-    scalingNote: 'Lättare: flytta fötterna bakåt så att du står mer upprätt. Svårare: flytta fötterna framåt, mer horisontell kropp.',
+    scalingNote: 'Lättare: stå mer upprätt. Svårare: flytta fram fötterna, mer vågrät kropp.',
   },
   {
     id: 'banded-pull-up',
@@ -269,7 +277,7 @@ export const gymnasticsMovements: Movement[] = [
     load: null,
     elbow: -1,
     frames: plankFrames,
-    cue: 'Spänn rumpa och mage, rak linje från huvud till häl',
+    cue: 'Spänn rumpa och mage, rak linje huvud till häl',
     scalingNote: 'Lättare: knäna i golvet. Svårare: lyft en fot i taget.',
   },
 ];

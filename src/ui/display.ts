@@ -4,7 +4,7 @@ import type { BlockResult, BlockView } from '../engine/block';
 import { finish, nextPointer, sessionFingerprint, type ActiveSession } from '../flow/session';
 import { exportDue, logsForExport } from '../store/transfer';
 import type { BlockLog, Feel, SessionLog, SetLog, Settings } from '../store/types';
-import { suggestWeight } from '../suggest/strength';
+import { hasWorkingWeight, suggestWeight } from '../suggest/strength';
 import { parseCount, parseKg } from './parse';
 
 export type PhaseKey = 'countdown' | 'work' | 'rest' | 'warning' | 'done';
@@ -61,8 +61,10 @@ export function strengthTarget(content: Content, block: Extract<Block, { kind: '
   const reps: string = `${String(block.reps)} reps`;
   const movement: Movement | null = movementById(content, block.movementId);
   if (movement === null || movement.load === null) return reps;
-  if (block.calibrate) return `${reps} · öka vikten`;
   const kg: number | null = suggestedKg(content, block, logs);
+  if (block.calibrate) {
+    return kg !== null && hasWorkingWeight(movement.id, logs) ? `${reps} · öka till ${formatLoad(kg, movement.load)}` : `${reps} · öka vikten`;
+  }
   return kg === null ? `${reps} · välj vikt` : `${reps} · ${formatLoad(kg, movement.load)}`;
 }
 
@@ -83,6 +85,10 @@ function itemText(item: WorkItem, movement: Movement, week: number | undefined):
   const factor: number = unit === 'reps' ? (movement.repFactor ?? 1) : 1;
   const count: number = Math.max(1, Math.round(item.reps * factor));
   return `${String(count)}${UNIT_TEXT[unit]} ${movement.name}${weight}`;
+}
+
+export function visibleFrom(block: Block, view: BlockView): number {
+  return block.kind === 'warmup' ? Math.min(view.itemIndex, block.items.length - 1) : 0;
 }
 
 export function levelChains(chains: Chain[]): Chain[] {
@@ -182,7 +188,9 @@ export function prepLoadRows(content: Content, session: Session, levels: Record<
     const load: Load | null = movement?.load ?? null;
     const kg: number | null = suggestedKg(content, block, logs);
     if (load === null) continue;
-    if (block.calibrate) {
+    if (block.calibrate && kg !== null && hasWorkingWeight(block.movementId, logs)) {
+      strength.push(`${name}: öka set för set till ${total(load, formatLoad(kg, load))}`);
+    } else if (block.calibrate) {
       const hint: string = kg === null ? totalNote(load) : ` (förslag: ${total(load, formatLoad(kg, load))})`;
       strength.push(`${name}: startmätning, öka vikten set för set${hint}`);
     } else if (kg === null) {
@@ -414,8 +422,8 @@ export function armPress(armedAt: number | null, now: number): 'arm' | 'confirm'
   return now - armedAt < ARM_GUARD_MS ? 'ignore' : 'confirm';
 }
 
-export function wantsWake(active: ActiveSession | null): boolean {
-  return active !== null && active.stage !== 'summary';
+export function wantsWake(content: Content, active: ActiveSession | null): boolean {
+  return active !== null && active.stage !== 'summary' && checkActive(content, active).state === 'ok';
 }
 
 export function brokenActiveText(content: Content, active: ActiveSession): string | null {

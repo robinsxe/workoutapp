@@ -100,7 +100,7 @@ export const barbellMovements: Movement[] = [
     elbow: -1,
     frames: pressFrames,
     props: [{ kind: 'barbell' }],
-    cue: 'Spänn rumpa och mage, huvudet fram när stången passerat',
+    cue: 'Spänn magen, huvudet fram under stången',
     scalingNote: 'Lättare: hantlar eller lättare stång. Svårare: 2 sekunders paus över huvudet.',
   },
   {
@@ -118,7 +118,7 @@ export const barbellMovements: Movement[] = [
       { dur: 0.4, pose: rackStand },
     ],
     props: [{ kind: 'barbell' }],
-    cue: 'Kort knäböj rakt ner, sträck benen först och pressa sedan',
+    cue: 'Kort knäböj rakt ner, sträck benen, pressa',
     scalingNote: 'Lättare: lättare stång eller hantlar. Svårare: sänk kontrollerat på 2 sekunder.',
   },
   {

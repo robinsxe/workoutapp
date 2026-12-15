@@ -117,7 +117,7 @@ export function App(props: { store: Store; updater: Updater }): JSX.Element {
     return () => cancelAnimationFrame(frame);
   }, [running]);
 
-  const wantWake: boolean = wantsWake(active);
+  const wantWake: boolean = wantsWake(content, active);
   useEffect(() => {
     if (wantWake) void requestWake();
     else releaseWake();
@@ -210,7 +210,7 @@ export function App(props: { store: Store; updater: Updater }): JSX.Element {
             <p>{check.state === 'broken' ? check.text : 'Passet har ändrats sedan det startades.'}</p>
             <div class="row">
               {check.state === 'broken' && check.canSave && (
-                <button type="button" class="primary" onClick={() => endSession(false)}>
+                <button type="button" class="primary" onClick={() => endSession(active.stage === 'summary')}>
                   Spara det som loggats
                 </button>
               )}

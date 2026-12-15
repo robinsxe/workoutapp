@@ -119,7 +119,7 @@ export const conditioningMovements: Movement[] = [
     elbow: -1,
     frames: gobletFrames,
     props: [{ kind: 'kettlebell', on: 'chest' }],
-    cue: 'Kettlebellen mot bröstet, armbågarna innanför knäna',
+    cue: 'Klockan mot bröstet, armbågarna innanför knäna',
     scalingNote: 'Lättare: lägre vikt eller djup till parallellt. Svårare: tyngre kettlebell och paus i botten.',
   },
   {
@@ -134,7 +134,7 @@ export const conditioningMovements: Movement[] = [
       { dur: 0.3, pose: kbDeadliftBottom },
     ],
     props: [{ kind: 'kettlebell' }],
-    cue: 'Skjut höften bakåt, rak rygg, spänn rumpan i toppen',
+    cue: 'Höften bakåt, rak rygg, spänn rumpan',
     scalingNote: 'Lättare: ställ kettlebellen på en viktskiva. Svårare: gå över till kettlebell swing.',
   },
   {
@@ -152,7 +152,7 @@ export const conditioningMovements: Movement[] = [
       { dur: 0.15, ease: 'linear', pose: swingArc },
     ],
     props: [{ kind: 'kettlebell' }],
-    cue: 'Kraften kommer från höften, armarna följer bara med',
+    cue: 'Kraften från höften, armarna följer med',
     scalingNote: 'Lättare: kettlebell-marklyft. Svårare: tyngre kettlebell.',
   },
   {

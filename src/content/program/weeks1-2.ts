@@ -12,7 +12,7 @@ export const weeks1to2: Session[] = [
       warmup(
         ['single-under', '1 min lugna hopp med hopprepet'],
         ['air-squat', '10 långsamma knäböj, stanna 2 s i botten'],
-        ['good-morning', '10 good mornings med händerna på höften'],
+        ['good-morning', '10 good mornings utan vikt'],
         ['reverse-lunge', '5 bakåtutfall per ben'],
         ['ring-row-high', '8 lugna ring rows'],
         ['strict-press', '8 pressar med tom stång, lugnt'],
@@ -31,7 +31,7 @@ export const weeks1to2: Session[] = [
     blocks: [
       warmup(
         ['bike-erg', '2 min lugn cykel'],
-        ['good-morning', '10 good mornings med händerna på höften'],
+        ['good-morning', '10 good mornings utan vikt'],
         ['air-squat', '10 långsamma knäböj'],
         ['push-up-box', '8 armhävningar mot lådan'],
         ['plank', '30 s planka'],
@@ -52,7 +52,7 @@ export const weeks1to2: Session[] = [
       warmup(
         ['row-erg', '250 m lugn rodd'],
         ['air-squat', '10 långsamma knäböj, stanna 2 s i botten'],
-        ['good-morning', '10 good mornings med händerna på höften'],
+        ['good-morning', '10 good mornings utan vikt'],
         ['reverse-lunge', '5 bakåtutfall per ben'],
         ['plank', '30 s planka'],
         ['burpee-step', '3 lugna burpees'],
@@ -78,7 +78,7 @@ export const weeks1to2: Session[] = [
       warmup(
         ['single-under', '1 min lugna hopp med hopprepet'],
         ['air-squat', '10 långsamma knäböj, stanna 2 s i botten'],
-        ['good-morning', '10 good mornings med händerna på höften'],
+        ['good-morning', '10 good mornings utan vikt'],
         ['reverse-lunge', '5 bakåtutfall per ben'],
         ['ring-row-high', '8 lugna ring rows'],
         ['plank', '30 s planka'],
@@ -104,7 +104,7 @@ export const weeks1to2: Session[] = [
       warmup(
         ['bike-erg', '2 min lugn cykel'],
         ['ring-row-high', '8 lugna ring rows'],
-        ['good-morning', '10 good mornings med händerna på höften'],
+        ['good-morning', '10 good mornings utan vikt'],
         ['air-squat', '10 långsamma knäböj'],
         ['plank', '30 s planka'],
       ),
@@ -124,18 +124,18 @@ export const weeks1to2: Session[] = [
     blocks: [
       warmup(
         ['row-erg', '250 m lugn rodd'],
-        ['good-morning', '10 good mornings med händerna på höften'],
+        ['good-morning', '10 good mornings utan vikt'],
         ['air-squat', '10 långsamma knäböj'],
         ['reverse-lunge', '5 bakåtutfall per ben'],
         ['push-up-box', '8 armhävningar mot lådan'],
         ['plank', '30 s planka'],
         ['good-morning', '5 good mornings, 3 s ner, känn baksidan av låren'],
       ),
-      ramp('deadlift', 'Tom stång × 8 rumänska marklyft', 4, true),
+      ramp('deadlift', 'Tom stång × 8, lugnt', 4, true),
       lift('deadlift', 3, 180),
       warmup(
         ['row-erg', '50 m rodd i EMOM-tempo'],
-        ['push-up-box', '3 armhävningar på dagens nivå'],
+        ['push-up-box', '3 armhävningar mot låda'],
         ['plank', '15 s planka'],
       ),
       { kind: 'emom', minutes: 9, items: [meters('row', 100), reps('push-up', 10), seconds('plank', 30)] },

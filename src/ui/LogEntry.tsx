@@ -4,6 +4,7 @@ import type { Block, Content, Movement, Session } from '../content/types';
 import { resultOf, type BlockResult } from '../engine/block';
 import type { ActiveSession, LogInput } from '../flow/session';
 import type { Feel, SessionLog } from '../store/types';
+import { hasWorkingWeight } from '../suggest/strength';
 import { ClickShield } from './ClickShield';
 import {
   amrapCounts,
@@ -85,7 +86,13 @@ export function LogEntry(props: {
 
       {block.kind === 'strength' && (
         <section>
-          {block.calibrate && <p>Logga bara set som kändes bra. Det tyngsta styr nästa förslag.</p>}
+          {block.calibrate && (
+            <p>
+              {hasWorkingWeight(block.movementId, logs)
+                ? 'Nästa förslag följer dina tidigare pass, inte de här stigande seten.'
+                : 'Logga bara set som kändes bra. Det tyngsta styr nästa förslag.'}
+            </p>
+          )}
           {rows.length === 0 && <p>Inga set gjordes.</p>}
           {rows.map((row: Row, i: number) => (
             <div class="set-row" key={i}>

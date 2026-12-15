@@ -167,7 +167,8 @@ export function finish(a: ActiveSession, countsAsDone: boolean, now: number): Se
 }
 
 export function settingsForProgram(program: Program, settings: Settings): Settings {
-  return settings.programId === program.id ? settings : { ...settings, pointer: 0, programId: program.id };
+  const current: boolean = settings.programId === program.id && settings.pointer < program.sessionIds.length;
+  return current ? settings : { ...settings, pointer: 0, programId: program.id };
 }
 
 export function skipPointer(program: Program, settings: Settings): number {

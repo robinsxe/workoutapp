@@ -3,6 +3,9 @@ import type { Keyframe, Pose, Vec } from '../src/content/types';
 import { backBar, bellAt, heldBall, pedalAt, ropeApex, withGrip } from '../src/rig/attach';
 import { poseAt, solveSkeleton } from '../src/rig/skeleton';
 import type { Skeleton } from '../src/rig/skeleton';
+import { FLOOR } from '../src/rig/equipment';
+import { movements } from '../src/content/movements';
+import { loopSeconds } from '../src/rig/skeleton';
 
 const stand: Pose = { hip: [0, 92], lean: 0, head: 0, hand: [5, 90], ankle: [0, 4], foot: 0 };
 
@@ -181,4 +184,14 @@ test('skelettet är ändligt för mål som inte går att nå', () => {
   }
   expect(dist(s.hip, s.far.ankle)).toBeLessThanOrEqual(90);
   expect(finite(heldBall({ ...stand, hand: [0, 147] }))).toBe(true);
+});
+
+test('knän och tår går aldrig under golvet i någon animation', () => {
+  for (const m of movements) {
+    for (let t = 0; t < loopSeconds(m.frames); t += 0.01) {
+      const s: Skeleton = solveSkeleton(withGrip(poseAt(m.frames, t), m.props), m.elbow);
+      const lowest: number = Math.min(s.knee[1], s.far.knee[1], s.toe[1], s.far.toe[1]);
+      expect(lowest, `${m.id} vid ${t.toFixed(2)} s`).toBeGreaterThanOrEqual(FLOOR);
+    }
+  }
 });

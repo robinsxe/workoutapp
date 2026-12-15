@@ -377,6 +377,7 @@ describe('pekare', () => {
     expect(settingsForProgram(program, { ...old, programId: 'annat' })).toEqual(fresh);
     const same: Settings = { ...old, programId: 'p' };
     expect(settingsForProgram(program, same)).toBe(same);
+    expect(settingsForProgram(program, { ...same, pointer: program.sessionIds.length })).toEqual(fresh);
   });
   test('skipPointer: +1, omslag och ogiltig pekare behandlas som 0', () => {
     expect(skipPointer(program, { ...settings, pointer: 0 })).toBe(1);

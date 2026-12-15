@@ -9,6 +9,7 @@ import {
   armPress,
   brokenActiveText,
   checkActive,
+  visibleFrom,
   wantsWake,
   blockResultText,
   logBlockLabel,
@@ -315,11 +316,12 @@ test('wantsWake holds the lock for an active session in every stage but summary'
     levels: {},
     blocks: [],
   });
-  expect(wantsWake(null)).toBe(false);
-  expect(wantsWake(active('prep'))).toBe(true);
-  expect(wantsWake(active('block'))).toBe(true);
-  expect(wantsWake(active('log'))).toBe(true);
-  expect(wantsWake(active('summary'))).toBe(false);
+  expect(wantsWake(content, null)).toBe(false);
+  expect(wantsWake(content, { ...active('block'), sessionId: 'borta' })).toBe(false);
+  expect(wantsWake(content, active('prep'))).toBe(true);
+  expect(wantsWake(content, active('block'))).toBe(true);
+  expect(wantsWake(content, active('log'))).toBe(true);
+  expect(wantsWake(content, active('summary'))).toBe(false);
 });
 
 test('brokenActiveText reports a missing session, or a missing block in stages that need one', () => {
@@ -444,7 +446,8 @@ test('wodKg picks the weight for weeks 1–4 and 5–8', () => {
 test('strengthTarget shows reps and today’s weight, or what to do without one', () => {
   expect(strengthTarget(loaded, strengthBlock('back-squat'), [liftLog('back-squat', 42.5)])).toBe('5 reps · 42,5 kg');
   expect(strengthTarget(loaded, strengthBlock('back-squat'), [])).toBe('5 reps · välj vikt');
-  expect(strengthTarget(loaded, strengthBlock('back-squat', true), [liftLog('back-squat', 42.5)])).toBe('5 reps · öka vikten');
+  expect(strengthTarget(loaded, strengthBlock('back-squat', true), [liftLog('back-squat', 42.5)])).toBe('5 reps · öka till 42,5 kg');
+  expect(strengthTarget(loaded, strengthBlock('back-squat', true), [])).toBe('5 reps · öka vikten');
   expect(strengthTarget(loaded, strengthBlock('db-thruster'), [liftLog('db-thruster', 10)])).toBe('5 reps · 2 × 10 kg');
   expect(strengthTarget(loaded, strengthBlock('air-squat'), [])).toBe('5 reps');
 });
@@ -495,7 +498,7 @@ test('prepLoadRows keeps the old texts for calibration and lighter loads', () =>
   ]);
   expect(prepLoadRows(loaded, s, {}, [liftLog('back-squat', 40)]).strength).toEqual([
     'Goblet squat: startmätning, öka vikten set för set',
-    'Back squat: startmätning, öka vikten set för set (förslag: 40 kg totalt, stången väger 20 kg)',
+    'Back squat: öka set för set till 40 kg totalt, stången väger 20 kg',
   ]);
   expect(prepLoadRows(content, session('s1'), {}, [])).toEqual({ strength: ['Goblet squat: startmätning, öka vikten set för set'], wod: [] });
   const bodyweight: Session = { ...session('s1'), blocks: [strengthBlock('air-squat')] };
@@ -588,4 +591,12 @@ test('sessionsByWeek groups the program in order, one group per week', () => {
   expect(groups.map((g) => g.week)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
   expect(groups.every((g) => g.sessions.length === 3)).toBe(true);
   expect(groups[7]?.sessions.map((x: Session) => x.number)).toEqual([1, 2, 3]);
+});
+
+test('uppvärmningslistan börjar alltid med pågående övning, WOD-listan visas hel', () => {
+  const warmup: Block = { kind: 'warmup', items: ['a', 'b', 'c'].map((text: string) => ({ movementId: 'air-squat', text })) };
+  const wod: Block = { kind: 'amrap', minutes: 5, items: [{ chainId: 'squat', reps: 5 }, { chainId: 'squat', reps: 5 }] };
+  const at = (itemIndex: number): BlockView => ({ itemIndex }) as BlockView;
+  expect([0, 2, 3].map((i: number) => visibleFrom(warmup, at(i)))).toEqual([0, 2, 2]);
+  expect(visibleFrom(wod, at(1))).toBe(0);
 });

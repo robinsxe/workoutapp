@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { Chain, Load } from '../src/content/types';
 import { suggestLevel } from '../src/suggest/scaling';
-import { suggestWeight } from '../src/suggest/strength';
+import { hasWorkingWeight, suggestWeight } from '../src/suggest/strength';
 import type { BlockLog, Feel, SessionLog } from '../src/store/types';
 
 const BAR: Load = { stepKg: 2.5, minKg: 2.5 };
@@ -202,9 +202,16 @@ describe('suggestWeight', () => {
     expect(suggestWeight('squat', BAR, logs)).toBe(35);
   });
 
-  test('senaste startmätningen styr även efter tidigare loggar', () => {
-    const logs: SessionLog[] = [strengthLog(1, 40, [5, 5, 5], 5), strengthLog(2, 60, [5], 5, true)];
+  test('när programmet börjar om gäller loggens arbetsvikt, inte en ny startmätning', () => {
+    const logs: SessionLog[] = [strengthLog(1, 85, [5, 5, 5], 5), strengthLog(2, 87.5, [5], 5, true)];
+    expect(suggestWeight('squat', BAR, logs)).toBe(87.5);
+    expect(hasWorkingWeight('squat', logs)).toBe(true);
+  });
+
+  test('upprepad startmätning utan arbetsset: den senaste styr', () => {
+    const logs: SessionLog[] = [strengthLog(1, 40, [5], 5, true), strengthLog(2, 60, [5], 5, true)];
     expect(suggestWeight('squat', BAR, logs)).toBe(50);
+    expect(hasWorkingWeight('squat', logs)).toBe(false);
   });
 
   test('avrundar exakta halvor uppåt', () => {
