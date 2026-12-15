@@ -449,7 +449,7 @@ h3 {
 }
 
 .clock {
-  font-size: 24vh;
+  font-size: min(24vh, 15.5vw);
   line-height: 1;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -491,6 +491,7 @@ h3 {
 }
 
 .marker {
+  flex: none;
   width: 1.2em;
 }
 
