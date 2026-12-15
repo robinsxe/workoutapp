@@ -31,7 +31,7 @@ export const weeks3to4: Session[] = [
     id: 'v3p2',
     week: 3,
     number: 2,
-    plannedMinutes: 52,
+    plannedMinutes: 54,
     equipment: [EQ.bar, EQ.rack, EQ.rower, EQ.rings, EQ.kettlebell],
     blocks: [
       warmup(
@@ -45,7 +45,7 @@ export const weeks3to4: Session[] = [
       lift('strict-press', 4, 120),
       ramp('barbell-row', 'Tom stång × 8', 3, true),
       lift('barbell-row', 4, 90),
-      { kind: 'fortime', rounds: 3, capMinutes: 11, items: [meters('row', 250), reps('goblet-squat', 12), reps('lunge', 12)] },
+      { kind: 'fortime', rounds: 4, capMinutes: 13, items: [meters('row', 250), reps('goblet-squat', 10), reps('lunge', 10)] },
     ],
   },
   {
@@ -78,7 +78,7 @@ export const weeks3to4: Session[] = [
     week: 4,
     number: 1,
     plannedMinutes: 50,
-    equipment: [EQ.bar, EQ.rack, EQ.rope, EQ.rings, EQ.band, EQ.pullUpBar],
+    equipment: [EQ.bar, EQ.rack, EQ.rope, EQ.rings, EQ.pullUpBar],
     blocks: [
       warmup(
         ['single-under', '1 min lugna hopp med hopprepet'],
@@ -92,10 +92,10 @@ export const weeks3to4: Session[] = [
       lift('back-squat', 4, 150),
       warmup(
         ['hanging-knee-raise', '5 hängande knälyft, lugnt utan gung'],
-        ['ring-row', '5 ring rows på dagens nivå'],
+        ['burpee-step', '2 burpees i WOD-tempo'],
         ['single-under', '30 hopp med hopprepet'],
       ),
-      { kind: 'emom', minutes: 12, items: [reps('pull', 10), reps('hanging-core', 8), reps('rope', 30)] },
+      { kind: 'emom', minutes: 12, items: [reps('hanging-core', 8), reps('burpee', 6), reps('rope', 30)] },
     ],
   },
   {
@@ -142,7 +142,7 @@ export const weeks3to4: Session[] = [
         ['push-up-box', '3 armhävningar på dagens nivå'],
         ['sit-up', '5 sit-ups'],
       ),
-      { kind: 'fortime', rounds: 4, capMinutes: 12, items: [meters('row', 150), reps('push-up', 10), reps('sit-up', 10)] },
+      { kind: 'fortime', rounds: 5, capMinutes: 13, items: [meters('row', 200), reps('push-up', 8), reps('sit-up', 10)] },
     ],
   },
 ];

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { estimateMinutes } from '../src/content/estimate';
+import { estimateMinutes, FORTIME_SHARE } from '../src/content/estimate';
 import { EQ } from '../src/content/program/parts';
 import { content } from '../src/content/sessions';
 import type { Block, Chain, Session, WorkItem } from '../src/content/types';
@@ -33,7 +33,7 @@ function wodMinutes(b: Wod): number {
     case 'emom':
       return b.minutes;
     case 'fortime':
-      return b.capMinutes;
+      return b.capMinutes * FORTIME_SHARE;
     case 'interval':
       return (b.rounds * (b.workSec + b.restSec)) / 60;
   }
@@ -152,6 +152,90 @@ test('högst en maskin per WOD', () => {
     for (const b of wods(s)) {
       const machines: number = b.items.filter((item: WorkItem) => MACHINE_CHAINS.includes(item.chainId)).length;
       expect(machines, s.id).toBeLessThanOrEqual(1);
+    }
+  }
+});
+
+const ROW_SEC_PER_M: number = 140 / 500;
+const ROW_CHANGE_SEC = 10;
+const BIKE_SEC_PER_KCAL = 5.6;
+const STATION_CHANGE_SEC = 5;
+const SEC_PER_REP: Record<string, number> = {
+  squat: 2,
+  'goblet-squat': 3,
+  pull: 3,
+  burpee: 5,
+  'push-up': 2.5,
+  'kb-hinge': 2.5,
+  thruster: 3,
+  box: 3,
+  lunge: 3,
+  rope: 1,
+  'hanging-core': 3,
+  'wall-ball': 3.5,
+  'sit-up': 2.5,
+  plank: 1,
+  'good-morning': 2.5,
+};
+const EMOM_MAX_WORK_SEC = 45;
+const FORTIME_MAX_CAP_SHARE = 0.85;
+
+function beginnerSeconds(item: WorkItem): number {
+  const count: number = item.reps ?? 0;
+  if (item.chainId === 'row') return count * ROW_SEC_PER_M + ROW_CHANGE_SEC;
+  if (item.chainId === 'bike') return count * BIKE_SEC_PER_KCAL + STATION_CHANGE_SEC;
+  const perRep: number | undefined = SEC_PER_REP[item.chainId];
+  if (perRep === undefined) throw new Error(`Tempo saknas för ${item.chainId}`);
+  return count * perRep + STATION_CHANGE_SEC;
+}
+
+test('varje EMOM-station hinns på högst 45 s i nybörjartempo, maskinbyte inräknat', () => {
+  const slow: string[] = [];
+  for (const s of content.sessions) {
+    for (const b of wods(s)) {
+      if (b.kind !== 'emom') continue;
+      for (const item of b.items) {
+        const sec: number = beginnerSeconds(item);
+        if (sec > EMOM_MAX_WORK_SEC) slow.push(`${s.id} ${item.chainId} ${String(item.reps)}: ${sec.toFixed(0)} s`);
+      }
+    }
+  }
+  expect(slow).toEqual([]);
+});
+
+test('varje WOD på tid hinns i nybörjartempo med minst 15 % marginal till maxtiden', () => {
+  const tight: string[] = [];
+  for (const s of content.sessions) {
+    for (const b of wods(s)) {
+      if (b.kind !== 'fortime') continue;
+      const minutes: number = (b.rounds * b.items.reduce((sum: number, item: WorkItem) => sum + beginnerSeconds(item), 0)) / 60;
+      if (minutes > b.capMinutes * FORTIME_MAX_CAP_SHARE) tight.push(`${s.id}: ${minutes.toFixed(1)} av ${String(b.capMinutes)} min`);
+    }
+  }
+  expect(tight).toEqual([]);
+});
+
+const LEG_LOADING_CHAINS: string[] = ['thruster', 'box', 'lunge', 'wall-ball', 'goblet-squat'];
+
+function nextSession(s: Session): Session | undefined {
+  return content.sessions[content.sessions.indexOf(s) + 1];
+}
+
+test('passet före back squat har inga benkrävande WOD-rörelser', () => {
+  for (const s of content.sessions) {
+    const next: Session | undefined = nextSession(s);
+    if (next === undefined || !lifts(next).some((b: Strength) => b.movementId === 'back-squat')) continue;
+    for (const b of wods(s)) for (const item of b.items) expect(LEG_LOADING_CHAINS, `${s.id} före ${next.id}`).not.toContain(item.chainId);
+  }
+});
+
+test('passet före tung rodd blandar inte drag och hängande mage i samma WOD', () => {
+  for (const s of content.sessions) {
+    const next: Session | undefined = nextSession(s);
+    if (next === undefined || !lifts(next).some((b: Strength) => b.movementId === 'barbell-row')) continue;
+    for (const b of wods(s)) {
+      const chainIds: string[] = b.items.map((item: WorkItem) => item.chainId);
+      expect(chainIds.includes('pull') && chainIds.includes('hanging-core'), `${s.id} före ${next.id}`).toBe(false);
     }
   }
 });

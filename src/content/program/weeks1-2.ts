@@ -39,7 +39,7 @@ export const weeks1to2: Session[] = [
       ),
       calibrate('deadlift', 120),
       calibrate('barbell-row', 90),
-      { kind: 'emom', minutes: 9, items: [kcal('bike', 8), reps('push-up', 10), reps('sit-up', 12)] },
+      { kind: 'emom', minutes: 9, items: [kcal('bike', 6), reps('push-up', 10), reps('sit-up', 12)] },
     ],
   },
   {
@@ -134,11 +134,11 @@ export const weeks1to2: Session[] = [
       ramp('deadlift', 'Tom stång × 8 rumänska marklyft', 4, true),
       lift('deadlift', 3, 180),
       warmup(
-        ['row-erg', '100 m rodd i EMOM-tempo'],
+        ['row-erg', '50 m rodd i EMOM-tempo'],
         ['push-up-box', '3 armhävningar på dagens nivå'],
         ['plank', '15 s planka'],
       ),
-      { kind: 'emom', minutes: 9, items: [meters('row', 150), reps('push-up', 10), seconds('plank', 30)] },
+      { kind: 'emom', minutes: 9, items: [meters('row', 100), reps('push-up', 10), seconds('plank', 30)] },
     ],
   },
 ];

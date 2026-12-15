@@ -5,7 +5,7 @@ const WARMUP_ITEM_MIN = 1.2;
 const SET_WORK_SEC = 40;
 const CALIBRATION_LOADING_SEC = 40;
 const COUNTDOWN_MIN = 10 / 60;
-const FORTIME_SHARE = 0.8;
+export const FORTIME_SHARE = 0.8;
 const LOG_MIN = 1;
 const TRANSITION_MIN = 1.5;
 
