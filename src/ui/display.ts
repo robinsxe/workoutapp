@@ -267,6 +267,23 @@ export function suggestedSessionId(program: Program, settings: Settings): string
   return program.sessionIds[settings.pointer] ?? program.sessionIds[0];
 }
 
+export interface WeekGroup {
+  week: number;
+  sessions: Session[];
+}
+
+export function sessionsByWeek(content: Content): WeekGroup[] {
+  const groups: WeekGroup[] = [];
+  for (const id of content.program.sessionIds) {
+    const session: Session | undefined = content.sessions.find((s: Session) => s.id === id);
+    if (session === undefined) continue;
+    const group: WeekGroup | undefined = groups.find((g: WeekGroup) => g.week === session.week);
+    if (group === undefined) groups.push({ week: session.week, sessions: [session] });
+    else group.sessions.push(session);
+  }
+  return groups;
+}
+
 export function sessionMovementNames(content: Content, session: Session, levels: Record<string, number>): string[] {
   const names: string[] = [];
   for (const block of session.blocks) {

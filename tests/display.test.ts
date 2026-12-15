@@ -32,6 +32,7 @@ import {
   progressText,
   sessionChanged,
   sessionMovementNames,
+  sessionsByWeek,
   strengthTarget,
   suggestedSessionId,
   tapPrompt,
@@ -572,4 +573,19 @@ describe('logs whose session is no longer in the content', () => {
     expect(logBlockLabel(content, retired, { blockIndex: 2, kind: 'interval', feel: 'ok', movementIds: [] })).toBe('Intervall');
     expect(logBlockLabel(content, log(100, []), { ...strength, blockIndex: 9 })).toBe('Styrka · Goblet squat');
   });
+});
+
+test('sessionsByWeek groups the program in order, one group per week', () => {
+  expect(sessionsByWeek(content).map((g) => [g.week, g.sessions.map((x: Session) => x.id)])).toEqual([[1, ['s1', 's2', 's3']]]);
+  const many: Session[] = Array.from({ length: 24 }, (_v: unknown, i: number) => ({
+    ...session('s1'),
+    id: `p${String(i + 1)}`,
+    week: Math.floor(i / 3) + 1,
+    number: (i % 3) + 1,
+  }));
+  const program: Content = { ...content, sessions: [...many].reverse(), program: { id: 'p', sessionIds: [...many.map((x) => x.id), 'saknas'] } };
+  const groups = sessionsByWeek(program);
+  expect(groups.map((g) => g.week)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  expect(groups.every((g) => g.sessions.length === 3)).toBe(true);
+  expect(groups[7]?.sessions.map((x: Session) => x.number)).toEqual([1, 2, 3]);
 });
