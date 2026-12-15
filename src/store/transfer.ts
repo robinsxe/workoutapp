@@ -29,6 +29,7 @@ function isNonNegativeInteger(value: unknown): value is number {
 
 const BLOCK_KINDS: readonly string[] = ['warmup', 'strength', 'amrap', 'fortime', 'emom', 'interval'];
 const FEELS: readonly string[] = ['easy', 'ok', 'hard'];
+const UNITS: readonly string[] = ['reps', 'm', 'kcal', 's'];
 
 function optional(value: unknown, check: (v: unknown) => boolean): boolean {
   return value === undefined || check(value);
@@ -59,6 +60,7 @@ function isValidBlock(value: unknown): boolean {
     optional(value['rounds'], isNonNegativeInteger) &&
     optional(value['extraItems'], isNonNegativeInteger) &&
     optional(value['extraReps'], isNonNegativeInteger) &&
+    optional(value['extraUnit'], (v: unknown) => typeof v === 'string' && UNITS.includes(v)) &&
     optional(value['timeMs'], isFiniteNumber) &&
     optional(value['capped'], isBoolean) &&
     optional(value['skipped'], isBoolean)

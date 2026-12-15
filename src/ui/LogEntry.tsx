@@ -10,8 +10,9 @@ import {
   blockTitle,
   buildSets,
   currentMovement,
+  extraLabel,
   FEEL_LABEL,
-  formatClock,
+  forTimeLogText,
   formatKg,
   itemLines,
   suggestedKg,
@@ -52,7 +53,7 @@ export function LogEntry(props: {
 
   const built = buildSets(rows);
   const extraReps: number | null = extra.trim() === '' ? null : parseCount(extra);
-  const lines: string[] = itemLines(content, block, active.levels);
+  const lines: string[] = itemLines(content, block, active.levels, session.week);
   const counts: AmrapCounts = amrapCounts(
     { rounds: roundsField, extraItems: itemsField },
     { rounds: result.rounds ?? 0, extraItems: result.extraItems ?? 0 },
@@ -138,7 +139,7 @@ export function LogEntry(props: {
           {doneItems > 0 && <p>Klart i sista varvet: {lines.slice(0, doneItems).join(', ')}</p>}
           {interrupted !== null && (
             <label class="field">
-              Reps av {interrupted.name} när tiden tog slut
+              {extraLabel(block, doneItems)} av {interrupted.name} när tiden tog slut
               <input
                 class={extra.trim() !== '' && extraReps === null ? 'invalid' : ''}
                 inputMode="numeric"
@@ -152,10 +153,7 @@ export function LogEntry(props: {
 
       {block.kind === 'fortime' && (
         <section>
-          <p class="big">
-            {formatClock(result.timeMs ?? 0, 'up')}
-            {result.capped === true ? ' (maxtid)' : ''}
-          </p>
+          <p class="big">{forTimeLogText(result)}</p>
         </section>
       )}
 

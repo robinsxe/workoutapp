@@ -1,7 +1,7 @@
 import type { JSX } from 'preact';
-import type { Content, Session } from '../content/types';
+import type { Content } from '../content/types';
 import type { BlockLog, SessionLog } from '../store/types';
-import { blockResultText, blockTitle, FEEL_LABEL, formatKg, weightHistory, type WeightSeries } from './display';
+import { blockResultText, FEEL_LABEL, formatKg, logBlockLabel, logTitle, weightHistory, type WeightSeries } from './display';
 
 function date(ms: number): string {
   return new Date(ms).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -23,11 +23,10 @@ export function History(props: { content: Content; logs: SessionLog[]; onBack: (
       {newest.length === 0 && <p>Inga pass loggade än.</p>}
       <ul class="results">
         {newest.map((log: SessionLog) => {
-          const session: Session | undefined = content.sessions.find((s: Session) => s.id === log.sessionId);
           return (
             <li key={log.id}>
               <strong>
-                {date(log.endedAt)} · {session === undefined ? log.sessionId : `Vecka ${String(session.week)}, pass ${String(session.number)}`}
+                {date(log.endedAt)} · {logTitle(content, log)}
               </strong>
               {!log.finished && <span class="meta">avbrutet</span>}
               {!log.countsAsDone && <span class="meta">räknades inte som gjort</span>}
@@ -35,7 +34,7 @@ export function History(props: { content: Content; logs: SessionLog[]; onBack: (
               <ul>
                 {log.blocks.map((b: BlockLog) => (
                   <li key={b.blockIndex}>
-                    {session === undefined ? b.kind : blockTitle(content, session, b.blockIndex)}: {blockResultText(b)} ·{' '}
+                    {logBlockLabel(content, log, b)}: {blockResultText(b)} ·{' '}
                     {FEEL_LABEL[b.feel]}
                   </li>
                 ))}

@@ -1,9 +1,9 @@
 import type { JSX } from 'preact';
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Content, Session } from '../content/types';
 import type { Settings as SettingsData } from '../store/types';
 import { ArmButton } from './ArmButton';
-import { sessionMovementNames, suggestedSessionId } from './display';
+import { sessionMovementNames, sessionsByWeek, suggestedSessionId, type WeekGroup } from './display';
 
 export function Home(props: {
   content: Content;
@@ -17,9 +17,12 @@ export function Home(props: {
   const [choosing, setChoosing] = useState<boolean>(false);
   const nextId: string | undefined = suggestedSessionId(content.program, settings);
   const next: Session | undefined = content.sessions.find((s: Session) => s.id === nextId);
-  const ordered: Session[] = content.program.sessionIds
-    .map((id: string) => content.sessions.find((s: Session) => s.id === id))
-    .filter((s: Session | undefined): s is Session => s !== undefined);
+  const weeks: WeekGroup[] = sessionsByWeek(content);
+  const picker = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (choosing) picker.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }, [choosing]);
 
   return (
     <div class="screen home">
@@ -47,16 +50,21 @@ export function Home(props: {
       </div>
 
       {choosing && (
-        <ul class="choices">
-          {ordered.map((s: Session) => (
-            <li key={s.id}>
-              <button type="button" onClick={() => props.onStart(s.id)}>
-                Vecka {s.week} · Pass {s.number}
-                {s.id === nextId ? ' (dagens)' : ''}
-              </button>
-            </li>
+        <div class="weeks" ref={picker}>
+          {weeks.map((group: WeekGroup) => (
+            <section class="week" key={group.week}>
+              <h3>Vecka {group.week}</h3>
+              <div class="row">
+                {group.sessions.map((s: Session) => (
+                  <button type="button" key={s.id} class={s.id === nextId ? 'selected' : ''} onClick={() => props.onStart(s.id)}>
+                    Pass {s.number}
+                    {s.id === nextId ? ' (dagens)' : ''}
+                  </button>
+                ))}
+              </div>
+            </section>
           ))}
-        </ul>
+        </div>
       )}
 
       <div class="row">

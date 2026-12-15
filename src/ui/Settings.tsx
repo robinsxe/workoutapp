@@ -5,6 +5,7 @@ import type { Chain, Content } from '../content/types';
 import { parseImport, type ExportFile } from '../store/transfer';
 import type { Settings as SettingsData } from '../store/types';
 import { ArmButton } from './ArmButton';
+import { levelChains } from './display';
 
 export function Settings(props: {
   content: Content;
@@ -91,7 +92,7 @@ export function Settings(props: {
 
       <section>
         <h2>Startnivå per kedja</h2>
-        {content.chains.map((chain: Chain) => {
+        {levelChains(content.chains).map((chain: Chain) => {
           const current: number = settings.levels[chain.id] ?? 0;
           return (
             <div class="level" key={chain.id}>

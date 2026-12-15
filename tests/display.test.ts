@@ -1,15 +1,18 @@
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { content } from './fixtures/sample';
-import type { Block, Content, Session } from '../src/content/types';
+import type { Block, Content, Movement, Session } from '../src/content/types';
 import type { BlockView } from '../src/engine/block';
 import type { BlockLog, SessionLog } from '../src/store/types';
-import type { ActiveSession } from '../src/flow/session';
+import { sessionFingerprint, type ActiveSession } from '../src/flow/session';
 import {
   amrapCounts,
   armPress,
   brokenActiveText,
+  checkActive,
   wantsWake,
   blockResultText,
+  logBlockLabel,
+  logTitle,
   blockTitle,
   buildSets,
   clockCaption,
@@ -18,14 +21,23 @@ import {
   exportReminder,
   formatClock,
   formatKg,
+  extraLabel,
+  finishedExport,
+  forTimeLogText,
+  formatLoad,
+  levelChains,
   itemLines,
   phaseKey,
+  prepLoadRows,
   progressText,
   sessionChanged,
   sessionMovementNames,
+  sessionsByWeek,
+  strengthTarget,
   suggestedSessionId,
   tapPrompt,
   weightHistory,
+  wodKg,
 } from '../src/ui/display';
 
 function session(id: string): Session {
@@ -228,6 +240,10 @@ test('blockResultText describes each kind of result', () => {
   expect(blockResultText({ ...base, kind: 'strength', sets: [] })).toBe('inga set loggade');
   expect(blockResultText({ ...base, kind: 'amrap', rounds: 3, extraItems: 1, extraReps: 4 })).toBe('3 varv + 1 rörelse + 4 reps');
   expect(blockResultText({ ...base, kind: 'amrap', rounds: 3, extraItems: 0 })).toBe('3 varv');
+  expect(blockResultText({ ...base, kind: 'amrap', rounds: 3, extraItems: 1, extraReps: 120, extraUnit: 'm' })).toBe('3 varv + 1 rörelse + 120 m');
+  expect(blockResultText({ ...base, kind: 'amrap', rounds: 3, extraItems: 1, extraReps: 9, extraUnit: 'kcal' })).toBe('3 varv + 1 rörelse + 9 kcal');
+  expect(blockResultText({ ...base, kind: 'amrap', rounds: 3, extraItems: 1, extraReps: 20, extraUnit: 's' })).toBe('3 varv + 1 rörelse + 20 s');
+  expect(blockResultText({ ...base, kind: 'amrap', rounds: 3, extraItems: 1, extraReps: 4, extraUnit: 'reps' })).toBe('3 varv + 1 rörelse + 4 reps');
   expect(blockResultText({ ...base, kind: 'fortime', timeMs: 754_000, capped: false })).toBe('12:34');
   expect(blockResultText({ ...base, kind: 'fortime', timeMs: 900_000, capped: true, rounds: 2, extraItems: 1 })).toBe(
     'maxtid 15:00, 2 varv + 1 rörelse',
@@ -329,6 +345,247 @@ test('brokenActiveText reports a missing session, or a missing block in stages t
   expect(brokenActiveText(content, active('s1', 'summary', count))).toBeNull();
 });
 
+describe('checkActive', () => {
+  const active = (partial: Partial<ActiveSession>): ActiveSession => ({
+    logId: 'l',
+    sessionId: 's1',
+    manual: false,
+    startedAt: 0,
+    stage: 'block',
+    blockIndex: 1,
+    blockState: null,
+    levels: {},
+    blocks: [],
+    ...partial,
+  });
+  const logged: BlockLog = { blockIndex: 1, kind: 'strength', feel: 'ok', movementIds: ['goblet-squat'], sets: [] };
+  const current: string = sessionFingerprint(session('s1'));
+
+  test('ett pass med samma innehåll, eller ett gammalt pass utan fingeravtryck, är ok', () => {
+    expect(checkActive(content, active({ fingerprint: current }))).toEqual({ state: 'ok' });
+    expect(checkActive(content, active({}))).toEqual({ state: 'ok' });
+  });
+
+  test('ändrat innehåll i prep utan loggade block släpps tyst', () => {
+    expect(checkActive(content, active({ stage: 'prep', blockIndex: 0, fingerprint: 'gammal' }))).toEqual({ state: 'drop' });
+  });
+
+  test('ändrat innehåll mitt i passet visar problemet och erbjuder att spara det loggade', () => {
+    expect(checkActive(content, active({ stage: 'log', fingerprint: 'gammal', blocks: [logged] }))).toEqual({
+      state: 'broken',
+      text: 'Passet s1 har ändrats i en ny version av appen sedan det startades.',
+      canSave: true,
+    });
+    expect(checkActive(content, active({ stage: 'summary', fingerprint: 'gammal', blocks: [logged] }))).toMatchObject({
+      state: 'broken',
+      canSave: true,
+    });
+  });
+
+  test('utan loggade block finns inget att spara', () => {
+    expect(checkActive(content, active({ fingerprint: 'gammal' }))).toMatchObject({ state: 'broken', canSave: false });
+  });
+
+  test('borttaget pass eller block visar problemet, med spara när något är loggat', () => {
+    expect(checkActive(content, active({ sessionId: 'gone', blocks: [logged] }))).toEqual({
+      state: 'broken',
+      text: 'Passet gone finns inte längre i programmet.',
+      canSave: true,
+    });
+    expect(checkActive(content, active({ sessionId: 'gone', stage: 'prep' }))).toMatchObject({ state: 'broken', canSave: false });
+    expect(checkActive(content, active({ blockIndex: 9, blocks: [logged] }))).toMatchObject({ state: 'broken', canSave: true });
+  });
+});
+
 test('exportFileName uses the local date', () => {
   expect(exportFileName(new Date(2026, 11, 4, 23, 30).getTime())).toBe('traningslogg-2026-12-04.json');
+});
+
+const loaded: Content = {
+  ...content,
+  movements: [
+    ...content.movements,
+    { ...content.movements[0], id: 'back-squat', name: 'Back squat', load: { stepKg: 2.5, minKg: 20 } } as Movement,
+    { ...content.movements[0], id: 'front-squat', name: 'Front squat', load: { stepKg: 2.5, minKg: 20 } } as Movement,
+    { ...content.movements[0], id: 'kb-swing', name: 'Kettlebell swing', load: { stepKg: 4, minKg: 8, wodKg: [12, 16] } } as Movement,
+    { ...content.movements[0], id: 'db-thruster', name: 'Thruster (hantlar)', load: { stepKg: 2.5, minKg: 2.5, wodKg: [7.5, 10], pair: true } } as Movement,
+    { ...content.movements[0], id: 'thruster', name: 'Thruster', load: { stepKg: 2.5, minKg: 20, wodKg: [20, 30] } } as Movement,
+  ],
+  chains: [
+    ...content.chains,
+    { id: 'kb', name: 'Kettlebell', movementIds: ['kb-swing'] },
+    { id: 'thruster', name: 'Thruster', movementIds: ['db-thruster', 'thruster'] },
+  ],
+};
+
+function strengthBlock(movementId: string, calibrate: boolean = false): Extract<Block, { kind: 'strength' }> {
+  return { kind: 'strength', movementId, sets: 5, reps: 5, restSec: 120, calibrate };
+}
+
+function liftLog(movementId: string, weightKg: number): SessionLog {
+  return log(100, [{ blockIndex: 1, kind: 'strength', feel: 'ok', movementIds: [movementId], targetReps: 5, targetSets: 1, sets: [{ weightKg, reps: 3 }] }]);
+}
+
+test('formatLoad shows a pair of dumbbells as two times the weight', () => {
+  expect(formatLoad(12, { stepKg: 4, minKg: 8 })).toBe('12 kg');
+  expect(formatLoad(7.5, { stepKg: 2.5, minKg: 2.5, pair: true })).toBe('2 × 7,5 kg');
+});
+
+test('wodKg picks the weight for weeks 1–4 and 5–8', () => {
+  const load = { stepKg: 4, minKg: 8, wodKg: [12, 16] as [number, number] };
+  expect(wodKg(load, 1)).toBe(12);
+  expect(wodKg(load, 4)).toBe(12);
+  expect(wodKg(load, 5)).toBe(16);
+  expect(wodKg(load, 8)).toBe(16);
+  expect(wodKg({ stepKg: 4, minKg: 8 }, 1)).toBeNull();
+  expect(wodKg(null, 1)).toBeNull();
+});
+
+test('strengthTarget shows reps and today’s weight, or what to do without one', () => {
+  expect(strengthTarget(loaded, strengthBlock('back-squat'), [liftLog('back-squat', 42.5)])).toBe('5 reps · 42,5 kg');
+  expect(strengthTarget(loaded, strengthBlock('back-squat'), [])).toBe('5 reps · välj vikt');
+  expect(strengthTarget(loaded, strengthBlock('back-squat', true), [liftLog('back-squat', 42.5)])).toBe('5 reps · öka vikten');
+  expect(strengthTarget(loaded, strengthBlock('db-thruster'), [liftLog('db-thruster', 10)])).toBe('5 reps · 2 × 10 kg');
+  expect(strengthTarget(loaded, strengthBlock('air-squat'), [])).toBe('5 reps');
+});
+
+test('itemLines adds the WOD weight for the session week, at the chosen level', () => {
+  const wod: Block = {
+    kind: 'amrap',
+    minutes: 12,
+    items: [
+      { chainId: 'kb', reps: 15 },
+      { chainId: 'thruster', reps: 10 },
+      { chainId: 'squat', reps: 20 },
+    ],
+  };
+  expect(itemLines(loaded, wod, {}, 2)).toEqual(['15 Kettlebell swing · 12 kg', '10 Thruster (hantlar) · 2 × 7,5 kg', '20 Air squat']);
+  expect(itemLines(loaded, wod, { thruster: 1 }, 6)).toEqual(['15 Kettlebell swing · 16 kg', '10 Thruster · 30 kg', '20 Air squat']);
+  expect(itemLines(loaded, wod, {})).toEqual(['15 Kettlebell swing', '10 Thruster (hantlar)', '20 Air squat']);
+});
+
+test('prepLoadRows lists strength weights with the bar note once, then each loaded WOD movement once', () => {
+  const s: Session = {
+    id: 'w',
+    week: 2,
+    number: 1,
+    plannedMinutes: 50,
+    equipment: [],
+    blocks: [
+      strengthBlock('back-squat'),
+      strengthBlock('front-squat'),
+      { kind: 'amrap', minutes: 10, items: [{ chainId: 'kb', reps: 15 }, { chainId: 'thruster', reps: 10 }, { chainId: 'squat', reps: 10 }] },
+      { kind: 'emom', minutes: 8, items: [{ chainId: 'kb', reps: 10 }] },
+    ],
+  };
+  const logs: SessionLog[] = [liftLog('back-squat', 42.5)];
+  expect(prepLoadRows(loaded, s, {}, logs)).toEqual({
+    strength: ['Back squat: 42,5 kg totalt, stången väger 20 kg', 'Front squat: välj en vikt du klarar 5 reps med (totalvikt)'],
+    wod: ['WOD · Kettlebell swing: 12 kg', 'WOD · Thruster (hantlar): 2 × 7,5 kg'],
+  });
+  expect(prepLoadRows(loaded, s, { thruster: 1 }, logs).wod).toEqual(['WOD · Kettlebell swing: 12 kg', 'WOD · Thruster: 20 kg totalt']);
+  expect(prepLoadRows(loaded, { ...s, week: 5 }, {}, logs).wod).toEqual(['WOD · Kettlebell swing: 16 kg', 'WOD · Thruster (hantlar): 2 × 10 kg']);
+});
+
+test('prepLoadRows keeps the old texts for calibration and lighter loads', () => {
+  const s: Session = { ...session('s1'), blocks: [strengthBlock('goblet-squat', true), strengthBlock('back-squat', true)] };
+  expect(prepLoadRows(loaded, s, {}, []).strength).toEqual([
+    'Goblet squat: startmätning, öka vikten set för set',
+    'Back squat: startmätning, öka vikten set för set (totalvikt, stången väger 20 kg)',
+  ]);
+  expect(prepLoadRows(loaded, s, {}, [liftLog('back-squat', 40)]).strength).toEqual([
+    'Goblet squat: startmätning, öka vikten set för set',
+    'Back squat: startmätning, öka vikten set för set (förslag: 40 kg totalt, stången väger 20 kg)',
+  ]);
+  expect(prepLoadRows(content, session('s1'), {}, [])).toEqual({ strength: ['Goblet squat: startmätning, öka vikten set för set'], wod: [] });
+  const bodyweight: Session = { ...session('s1'), blocks: [strengthBlock('air-squat')] };
+  expect(prepLoadRows(content, bodyweight, {}, [])).toEqual({ strength: [], wod: [] });
+});
+
+test('levelChains keeps only chains with more than one level, in the given order', () => {
+  expect(levelChains(content.chains).map((c) => c.id)).toEqual(['pull', 'burpee']);
+  expect(levelChains([])).toEqual([]);
+});
+
+test('extraLabel names what is counted for the movement the clock stopped in', () => {
+  const wod: Block = {
+    kind: 'amrap',
+    minutes: 10,
+    items: [{ chainId: 'pull', reps: 5 }, { chainId: 'squat', reps: 200, unit: 'm' }, { chainId: 'squat', reps: 10, unit: 'kcal' }, { chainId: 'squat', reps: 30, unit: 's' }],
+  };
+  expect(extraLabel(wod, 0)).toBe('Reps');
+  expect(extraLabel(wod, 1)).toBe('Meter');
+  expect(extraLabel(wod, 2)).toBe('Kalorier');
+  expect(extraLabel(wod, 3)).toBe('Sekunder');
+  expect(extraLabel(wod, 4)).toBe('Reps');
+  expect(extraLabel(block('s1', 1), 0)).toBe('Reps');
+});
+
+test('forTimeLogText says a skipped for-time block was aborted instead of showing its clock', () => {
+  expect(forTimeLogText({ timeMs: 754_000, capped: false })).toBe('12:34');
+  expect(forTimeLogText({ timeMs: 900_000, capped: true, rounds: 2 })).toBe('15:00 (maxtid)');
+  expect(forTimeLogText({ timeMs: 120_000, capped: false, rounds: 1, skipped: true })).toBe('Avbrutet efter 1 varv');
+  expect(forTimeLogText({ timeMs: 5_000, capped: false, skipped: true })).toBe('Avbrutet efter 0 varv');
+});
+
+describe('finishedExport', () => {
+  const summary: ActiveSession = {
+    logId: 'today',
+    sessionId: 's1',
+    manual: false,
+    startedAt: 10,
+    stage: 'summary',
+    blockIndex: 2,
+    blockState: null,
+    levels: {},
+    blocks: [],
+  };
+  const settings = { pointer: 0, levels: { pull: 1 }, lastExportAt: null };
+
+  test('exports the finished session with the pointer it will have after finishing', () => {
+    const exported = finishedExport(content.program, [log(5, [])], settings, summary, 99);
+    expect(exported.settings).toEqual({ pointer: 1, levels: { pull: 1 }, lastExportAt: null });
+    expect(exported.logs.map((l: SessionLog) => l.id)).toEqual(['l5', 'today']);
+    expect(exported.logs[1]).toMatchObject({ finished: true, countsAsDone: true, endedAt: 99 });
+  });
+
+  test('a manually chosen session leaves the pointer alone', () => {
+    expect(finishedExport(content.program, [], settings, { ...summary, manual: true }, 99).settings.pointer).toBe(0);
+  });
+});
+
+describe('logs whose session is no longer in the content', () => {
+  const retired: SessionLog = { ...log(100, []), sessionId: 'gammalt' };
+  const strength: BlockLog = { blockIndex: 1, kind: 'strength', feel: 'ok', movementIds: ['goblet-squat'], sets: [] };
+
+  test('logTitle names a known session and gives a neutral title otherwise', () => {
+    expect(logTitle(content, log(100, []))).toBe('Vecka 1, pass 1');
+    expect(logTitle(content, retired)).toBe('Pass ur ett äldre program');
+  });
+
+  test('logBlockLabel uses the block title when the session and block exist, a neutral label otherwise', () => {
+    expect(logBlockLabel(content, log(100, []), strength)).toBe('Styrka · Goblet squat 4 × 8 · startmätning');
+    expect(logBlockLabel(content, retired, strength)).toBe('Styrka · Goblet squat');
+    expect(logBlockLabel(content, retired, { ...strength, movementIds: ['okänd'] })).toBe('Styrka · okänd');
+    expect(logBlockLabel(content, retired, { blockIndex: 2, kind: 'amrap', feel: 'ok', movementIds: [] })).toBe('AMRAP');
+    expect(logBlockLabel(content, retired, { blockIndex: 2, kind: 'fortime', feel: 'ok', movementIds: [] })).toBe('På tid');
+    expect(logBlockLabel(content, retired, { blockIndex: 2, kind: 'emom', feel: 'ok', movementIds: [] })).toBe('EMOM');
+    expect(logBlockLabel(content, retired, { blockIndex: 2, kind: 'interval', feel: 'ok', movementIds: [] })).toBe('Intervall');
+    expect(logBlockLabel(content, log(100, []), { ...strength, blockIndex: 9 })).toBe('Styrka · Goblet squat');
+  });
+});
+
+test('sessionsByWeek groups the program in order, one group per week', () => {
+  expect(sessionsByWeek(content).map((g) => [g.week, g.sessions.map((x: Session) => x.id)])).toEqual([[1, ['s1', 's2', 's3']]]);
+  const many: Session[] = Array.from({ length: 24 }, (_v: unknown, i: number) => ({
+    ...session('s1'),
+    id: `p${String(i + 1)}`,
+    week: Math.floor(i / 3) + 1,
+    number: (i % 3) + 1,
+  }));
+  const program: Content = { ...content, sessions: [...many].reverse(), program: { id: 'p', sessionIds: [...many.map((x) => x.id), 'saknas'] } };
+  const groups = sessionsByWeek(program);
+  expect(groups.map((g) => g.week)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  expect(groups.every((g) => g.sessions.length === 3)).toBe(true);
+  expect(groups[7]?.sessions.map((x: Session) => x.number)).toEqual([1, 2, 3]);
 });

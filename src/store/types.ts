@@ -1,4 +1,4 @@
-import type { Block } from '../content/types';
+import type { Block, Unit } from '../content/types';
 
 export type Feel = 'easy' | 'ok' | 'hard';
 export interface SetLog { weightKg: number; reps: number }
@@ -14,6 +14,7 @@ export interface BlockLog {
   rounds?: number;
   extraItems?: number;
   extraReps?: number;
+  extraUnit?: Unit;
   timeMs?: number;
   capped?: boolean;
   skipped?: boolean;

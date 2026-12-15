@@ -1,8 +1,8 @@
 import { movementFor } from '../content/lookup';
-import type { Block, Content, Movement, Program, Session, Unit, WorkItem } from '../content/types';
-import type { BlockView } from '../engine/block';
-import type { ActiveSession } from '../flow/session';
-import { exportDue } from '../store/transfer';
+import type { Block, Chain, Content, Load, Movement, Program, Session, Unit, WorkItem } from '../content/types';
+import type { BlockResult, BlockView } from '../engine/block';
+import { finish, nextPointer, sessionFingerprint, type ActiveSession } from '../flow/session';
+import { exportDue, logsForExport } from '../store/transfer';
 import type { BlockLog, Feel, SessionLog, SetLog, Settings } from '../store/types';
 import { suggestWeight } from '../suggest/strength';
 import { parseCount, parseKg } from './parse';
@@ -42,14 +42,51 @@ export function suggestedKg(content: Content, block: Extract<Block, { kind: 'str
   return movement === null || movement.load === null ? null : suggestWeight(movement.id, movement.load, logs);
 }
 
-const UNIT_TEXT: Record<Unit, string> = { reps: '', m: ' m', kcal: ' kcal', s: ' s' };
+export function formatLoad(kg: number, load: Load): string {
+  return load.pair === true ? `2 × ${formatKg(kg)} kg` : `${formatKg(kg)} kg`;
+}
 
-function itemText(item: WorkItem, movement: Movement): string {
-  if (item.reps === undefined) return movement.name;
+export function wodKg(load: Load | null, week: number): number | null {
+  if (load === null || load.wodKg === undefined) return null;
+  return week <= 4 ? load.wodKg[0] : load.wodKg[1];
+}
+
+const BAR_KG = 20;
+
+function isBarbell(load: Load): boolean {
+  return load.minKg === BAR_KG && load.pair !== true;
+}
+
+export function strengthTarget(content: Content, block: Extract<Block, { kind: 'strength' }>, logs: SessionLog[]): string {
+  const reps: string = `${String(block.reps)} reps`;
+  const movement: Movement | null = movementById(content, block.movementId);
+  if (movement === null || movement.load === null) return reps;
+  if (block.calibrate) return `${reps} · öka vikten`;
+  const kg: number | null = suggestedKg(content, block, logs);
+  return kg === null ? `${reps} · välj vikt` : `${reps} · ${formatLoad(kg, movement.load)}`;
+}
+
+const UNIT_TEXT: Record<Unit, string> = { reps: '', m: ' m', kcal: ' kcal', s: ' s' };
+const UNIT_LABEL: Record<Unit, string> = { reps: 'Reps', m: 'Meter', kcal: 'Kalorier', s: 'Sekunder' };
+const UNIT_SHORT: Record<Unit, string> = { reps: 'reps', m: 'm', kcal: 'kcal', s: 's' };
+
+export function extraLabel(block: Block, itemIndex: number): string {
+  if (block.kind === 'strength' || block.kind === 'warmup') return UNIT_LABEL.reps;
+  return UNIT_LABEL[block.items[itemIndex]?.unit ?? 'reps'];
+}
+
+function itemText(item: WorkItem, movement: Movement, week: number | undefined): string {
+  const kg: number | null = week === undefined ? null : wodKg(movement.load, week);
+  const weight: string = kg === null || movement.load === null ? '' : ` · ${formatLoad(kg, movement.load)}`;
+  if (item.reps === undefined) return `${movement.name}${weight}`;
   const unit: Unit = item.unit ?? 'reps';
   const factor: number = unit === 'reps' ? (movement.repFactor ?? 1) : 1;
   const count: number = Math.max(1, Math.round(item.reps * factor));
-  return `${String(count)}${UNIT_TEXT[unit]} ${movement.name}`;
+  return `${String(count)}${UNIT_TEXT[unit]} ${movement.name}${weight}`;
+}
+
+export function levelChains(chains: Chain[]): Chain[] {
+  return chains.filter((chain: Chain) => chain.movementIds.length > 1);
 }
 
 export function currentMovement(content: Content, block: Block, levels: Record<string, number>, itemIndex: number): Movement | null {
@@ -86,10 +123,87 @@ export function blockTitle(content: Content, session: Session, blockIndex: numbe
   }
 }
 
-export function itemLines(content: Content, block: Block, levels: Record<string, number>): string[] {
+function sessionOf(content: Content, log: SessionLog): Session | undefined {
+  return content.sessions.find((s: Session) => s.id === log.sessionId);
+}
+
+export function logTitle(content: Content, log: SessionLog): string {
+  const session: Session | undefined = sessionOf(content, log);
+  return session === undefined ? 'Pass ur ett äldre program' : `Vecka ${String(session.week)}, pass ${String(session.number)}`;
+}
+
+const KIND_LABEL: Record<Block['kind'], string> = {
+  warmup: 'Uppvärmning',
+  strength: 'Styrka',
+  amrap: 'AMRAP',
+  fortime: 'På tid',
+  emom: 'EMOM',
+  interval: 'Intervall',
+};
+
+export function logBlockLabel(content: Content, log: SessionLog, b: BlockLog): string {
+  const session: Session | undefined = sessionOf(content, log);
+  if (session !== undefined && session.blocks[b.blockIndex]?.kind === b.kind) return blockTitle(content, session, b.blockIndex);
+  if (b.kind !== 'strength') return KIND_LABEL[b.kind];
+  const id: string = b.movementIds[0] ?? '';
+  return `${KIND_LABEL.strength} · ${movementById(content, id)?.name ?? id}`;
+}
+
+export function itemLines(content: Content, block: Block, levels: Record<string, number>, week?: number): string[] {
   if (block.kind === 'strength') return [];
   if (block.kind === 'warmup') return block.items.map((item) => item.text);
-  return block.items.map((item) => itemText(item, movementFor(content, item.chainId, levels[item.chainId] ?? 0)));
+  return block.items.map((item) => itemText(item, movementFor(content, item.chainId, levels[item.chainId] ?? 0), week));
+}
+
+export interface PrepLoads {
+  strength: string[];
+  wod: string[];
+}
+
+export function prepLoadRows(content: Content, session: Session, levels: Record<string, number>, logs: SessionLog[]): PrepLoads {
+  let barExplained: boolean = false;
+  const total = (load: Load, text: string): string => {
+    if (!isBarbell(load)) return text;
+    if (barExplained) return `${text} totalt`;
+    barExplained = true;
+    return `${text} totalt, stången väger ${String(BAR_KG)} kg`;
+  };
+  const totalNote = (load: Load): string => {
+    if (!isBarbell(load)) return '';
+    if (barExplained) return ' (totalvikt)';
+    barExplained = true;
+    return ` (totalvikt, stången väger ${String(BAR_KG)} kg)`;
+  };
+  const strength: string[] = [];
+  for (const block of session.blocks) {
+    if (block.kind !== 'strength') continue;
+    const movement: Movement | null = movementById(content, block.movementId);
+    const name: string = movement?.name ?? block.movementId;
+    const load: Load | null = movement?.load ?? null;
+    const kg: number | null = suggestedKg(content, block, logs);
+    if (load === null) continue;
+    if (block.calibrate) {
+      const hint: string = kg === null ? totalNote(load) : ` (förslag: ${total(load, formatLoad(kg, load))})`;
+      strength.push(`${name}: startmätning, öka vikten set för set${hint}`);
+    } else if (kg === null) {
+      strength.push(`${name}: välj en vikt du klarar ${String(block.reps)} reps med${totalNote(load)}`);
+    } else {
+      strength.push(`${name}: ${total(load, formatLoad(kg, load))}`);
+    }
+  }
+  const wod: string[] = [];
+  const seen: string[] = [];
+  for (const block of session.blocks) {
+    if (block.kind === 'strength' || block.kind === 'warmup') continue;
+    for (const item of block.items) {
+      const movement: Movement = movementFor(content, item.chainId, levels[item.chainId] ?? 0);
+      const kg: number | null = wodKg(movement.load, session.week);
+      if (kg === null || movement.load === null || seen.includes(movement.id)) continue;
+      seen.push(movement.id);
+      wod.push(`WOD · ${movement.name}: ${total(movement.load, formatLoad(kg, movement.load))}`);
+    }
+  }
+  return { strength, wod };
 }
 
 export function tapPrompt(block: Block, view: BlockView): string | null {
@@ -151,6 +265,23 @@ export function clockCaption(block: Block, view: BlockView): string {
 
 export function suggestedSessionId(program: Program, settings: Settings): string | undefined {
   return program.sessionIds[settings.pointer] ?? program.sessionIds[0];
+}
+
+export interface WeekGroup {
+  week: number;
+  sessions: Session[];
+}
+
+export function sessionsByWeek(content: Content): WeekGroup[] {
+  const groups: WeekGroup[] = [];
+  for (const id of content.program.sessionIds) {
+    const session: Session | undefined = content.sessions.find((s: Session) => s.id === id);
+    if (session === undefined) continue;
+    const group: WeekGroup | undefined = groups.find((g: WeekGroup) => g.week === session.week);
+    if (group === undefined) groups.push({ week: session.week, sessions: [session] });
+    else group.sessions.push(session);
+  }
+  return groups;
 }
 
 export function sessionMovementNames(content: Content, session: Session, levels: Record<string, number>): string[] {
@@ -215,7 +346,7 @@ export function blockResultText(b: BlockLog): string {
     }
     case 'amrap': {
       const base: string = roundsText(b.rounds ?? 0, b.extraItems ?? 0);
-      return b.extraReps === undefined ? base : `${base} + ${String(b.extraReps)} reps`;
+      return b.extraReps === undefined ? base : `${base} + ${String(b.extraReps)} ${UNIT_SHORT[b.extraUnit ?? 'reps']}`;
     }
     case 'fortime': {
       if (b.skipped === true) return `avbruten efter ${String(b.rounds ?? 0)} varv`;
@@ -225,6 +356,25 @@ export function blockResultText(b: BlockLog): string {
     default:
       return 'genomfört';
   }
+}
+
+export function forTimeLogText(result: BlockResult): string {
+  if (result.skipped === true) return `Avbrutet efter ${String(result.rounds ?? 0)} varv`;
+  return `${formatClock(result.timeMs ?? 0, 'up')}${result.capped === true ? ' (maxtid)' : ''}`;
+}
+
+export function finishedExport(
+  program: Program,
+  logs: SessionLog[],
+  settings: Settings,
+  active: ActiveSession,
+  now: number,
+): { logs: SessionLog[]; settings: Settings } {
+  const finished: SessionLog = finish(active, true, now);
+  return {
+    logs: logsForExport(logs, finished),
+    settings: { ...settings, pointer: nextPointer(program, settings, finished) },
+  };
 }
 
 export interface WeightSeries {
@@ -271,11 +421,24 @@ export function wantsWake(active: ActiveSession | null): boolean {
 export function brokenActiveText(content: Content, active: ActiveSession): string | null {
   const session: Session | undefined = content.sessions.find((s: Session) => s.id === active.sessionId);
   if (session === undefined) return `Passet ${active.sessionId} finns inte längre i programmet.`;
+  if (active.fingerprint !== undefined && active.fingerprint !== sessionFingerprint(session)) {
+    return `Passet ${active.sessionId} har ändrats i en ny version av appen sedan det startades.`;
+  }
   const needsBlock: boolean = active.stage === 'block' || active.stage === 'log';
   if (needsBlock && session.blocks[active.blockIndex] === undefined) {
     return `Passet ${active.sessionId} har ändrats och block ${String(active.blockIndex + 1)} finns inte längre.`;
   }
   return null;
+}
+
+export type ActiveCheck = { state: 'ok' } | { state: 'drop' } | { state: 'broken'; text: string; canSave: boolean };
+
+export function checkActive(content: Content, active: ActiveSession): ActiveCheck {
+  const text: string | null = brokenActiveText(content, active);
+  if (text === null) return { state: 'ok' };
+  const session: Session | undefined = content.sessions.find((s: Session) => s.id === active.sessionId);
+  if (session !== undefined && active.stage === 'prep' && active.blocks.length === 0) return { state: 'drop' };
+  return { state: 'broken', text, canSave: active.blocks.length > 0 };
 }
 
 export function exportFileName(now: number): string {

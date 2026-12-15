@@ -7,6 +7,7 @@ import {
   dispatch,
   finish,
   nextPointer,
+  sessionFingerprint,
   setLevel,
   skipPointer,
   startBlocks,
@@ -70,8 +71,25 @@ const forTime: Session = {
   equipment: [],
   blocks: [{ kind: 'fortime', rounds: 3, capMinutes: 5, items: [{ chainId: 'pull', reps: 5 }] }],
 };
+const meters: Session = {
+  id: 'meters',
+  week: 1,
+  number: 5,
+  plannedMinutes: 10,
+  equipment: [],
+  blocks: [
+    {
+      kind: 'amrap',
+      minutes: 10,
+      items: [
+        { chainId: 'pull', reps: 5 },
+        { chainId: 'squat', reps: 200, unit: 'm' },
+      ],
+    },
+  ],
+};
 const program: Program = { id: 'p', sessionIds: ['full', 'reload', 'warmup-last'] };
-const content: Content = { ...sample, sessions: [full, reload, warmupLast, forTime], program };
+const content: Content = { ...sample, sessions: [full, reload, warmupLast, forTime, meters], program };
 const settings: Settings = { pointer: 0, levels: { pull: 1, unused: 3 }, lastExportAt: null };
 
 function deepFreeze<T>(value: T): T {
@@ -110,6 +128,7 @@ describe('beginSession', () => {
       blockState: null,
       levels: { pull: 1 },
       blocks: [],
+      fingerprint: sessionFingerprint(reload),
     });
     expect(beginSession(content, settings, 'full', 'x', 0).manual).toBe(false);
   });
@@ -190,6 +209,18 @@ describe('passets gång', () => {
     expect(engine.blocks[0]).toMatchObject({ rounds: 0, extraItems: 1 });
   });
 
+  test('AMRAP: extraReps får enheten från rörelsen som pågick, reps lagras som förut', () => {
+    let a: ActiveSession = startBlocks(content, beginSession(content, settings, 'meters', 'l', 0), 0);
+    a = dispatch(content, a, { type: 'tick' }, 10_000);
+    a = dispatch(content, a, { type: 'skip' }, 30_000);
+    const inMeters: ActiveSession = submitLog(content, a, { feel: 'ok', rounds: 2, extraItems: 1, extraReps: 120 }, 31_000);
+    expect(inMeters.blocks[0]).toMatchObject({ rounds: 2, extraItems: 1, extraReps: 120, extraUnit: 'm' });
+    const inReps: ActiveSession = submitLog(content, a, { feel: 'ok', rounds: 2, extraItems: 0, extraReps: 3 }, 31_000);
+    expect(inReps.blocks[0]).not.toHaveProperty('extraUnit');
+    const none: ActiveSession = submitLog(content, a, { feel: 'ok', rounds: 2, extraItems: 1 }, 31_000);
+    expect(none.blocks[0]).not.toHaveProperty('extraUnit');
+  });
+
   test('fortime som hoppas över före sista varvet loggas som avbrutet', () => {
     let a: ActiveSession = startBlocks(content, beginSession(content, settings, 'for-time', 'l', 0), 0);
     a = dispatch(content, a, { type: 'tap' }, 20_000);
@@ -247,6 +278,26 @@ describe('passets gång', () => {
     expect(log.finished).toBe(true);
     expect(log.countsAsDone).toBe(true);
     expect(log.blocks).toHaveLength(2);
+  });
+});
+
+describe('sessionFingerprint', () => {
+  test('samma innehåll ger samma sträng, ändrat innehåll en annan', () => {
+    expect(sessionFingerprint(structuredClone(full))).toBe(sessionFingerprint(full));
+    expect(sessionFingerprint(reload)).not.toBe(sessionFingerprint(full));
+    const fewer: Session = { ...full, blocks: full.blocks.slice(0, 2) };
+    expect(sessionFingerprint(fewer)).not.toBe(sessionFingerprint(full));
+    const heavier: Session = {
+      ...full,
+      blocks: full.blocks.map((b) => (b.kind === 'strength' ? { ...b, reps: 6 } : b)),
+    };
+    expect(sessionFingerprint(heavier)).not.toBe(sessionFingerprint(full));
+  });
+
+  test('fingeravtrycket följer med genom passet och överlever JSON', () => {
+    const a: ActiveSession = playFull();
+    expect(a.fingerprint).toBe(sessionFingerprint(full));
+    expect(roundTrip(a).fingerprint).toBe(a.fingerprint);
   });
 });
 
