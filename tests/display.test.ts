@@ -20,6 +20,7 @@ import {
   formatClock,
   formatKg,
   formatLoad,
+  levelChains,
   itemLines,
   phaseKey,
   prepLoadRows,
@@ -489,4 +490,9 @@ test('prepLoadRows keeps the old texts for calibration and lighter loads', () =>
   expect(prepLoadRows(content, session('s1'), {}, [])).toEqual({ strength: ['Goblet squat: startmätning, öka vikten set för set'], wod: [] });
   const bodyweight: Session = { ...session('s1'), blocks: [strengthBlock('air-squat')] };
   expect(prepLoadRows(content, bodyweight, {}, [])).toEqual({ strength: [], wod: [] });
+});
+
+test('levelChains keeps only chains with more than one level, in the given order', () => {
+  expect(levelChains(content.chains).map((c) => c.id)).toEqual(['pull', 'burpee']);
+  expect(levelChains([])).toEqual([]);
 });

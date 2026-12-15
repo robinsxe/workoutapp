@@ -5,7 +5,7 @@ import type { Chain, Content, Session } from '../content/types';
 import type { ActiveSession } from '../flow/session';
 import type { SessionLog, Settings as SettingsData } from '../store/types';
 import { suggestLevel } from '../suggest/scaling';
-import { prepLoadRows, type PrepLoads } from './display';
+import { levelChains, prepLoadRows, type PrepLoads } from './display';
 
 export function Prep(props: {
   content: Content;
@@ -22,9 +22,11 @@ export function Prep(props: {
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   const loads: PrepLoads = prepLoadRows(content, session, active.levels, logs);
   const rows: string[] = [...session.equipment, ...loads.strength, ...loads.wod];
-  const chains: Chain[] = Object.keys(active.levels)
-    .map((id: string) => content.chains.find((c: Chain) => c.id === id))
-    .filter((c: Chain | undefined): c is Chain => c !== undefined);
+  const chains: Chain[] = levelChains(
+    Object.keys(active.levels)
+      .map((id: string) => content.chains.find((c: Chain) => c.id === id))
+      .filter((c: Chain | undefined): c is Chain => c !== undefined),
+  );
 
   return (
     <div class="screen prep">

@@ -1,5 +1,5 @@
 import { movementFor } from '../content/lookup';
-import type { Block, Content, Load, Movement, Program, Session, Unit, WorkItem } from '../content/types';
+import type { Block, Chain, Content, Load, Movement, Program, Session, Unit, WorkItem } from '../content/types';
 import type { BlockView } from '../engine/block';
 import { sessionFingerprint, type ActiveSession } from '../flow/session';
 import { exportDue } from '../store/transfer';
@@ -76,6 +76,10 @@ function itemText(item: WorkItem, movement: Movement, week: number | undefined):
   const factor: number = unit === 'reps' ? (movement.repFactor ?? 1) : 1;
   const count: number = Math.max(1, Math.round(item.reps * factor));
   return `${String(count)}${UNIT_TEXT[unit]} ${movement.name}${weight}`;
+}
+
+export function levelChains(chains: Chain[]): Chain[] {
+  return chains.filter((chain: Chain) => chain.movementIds.length > 1);
 }
 
 export function currentMovement(content: Content, block: Block, levels: Record<string, number>, itemIndex: number): Movement | null {
