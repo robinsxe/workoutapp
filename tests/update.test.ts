@@ -33,11 +33,15 @@ async function settle(): Promise<void> {
 
 describe('updateStatus', () => {
   test('kollar bara utan pass och installerar bara på hemskärmen när allt är sparat', () => {
-    expect(updateStatus({ ready: true, sessionActive: false, home: true, pendingWrites: 0 })).toEqual(idle);
-    expect(updateStatus({ ready: true, sessionActive: true, home: true, pendingWrites: 0 })).toEqual(busy);
-    expect(updateStatus({ ready: true, sessionActive: false, home: false, pendingWrites: 0 })).toEqual({ canCheck: true, canApply: false });
-    expect(updateStatus({ ready: true, sessionActive: false, home: true, pendingWrites: 1 })).toEqual({ canCheck: true, canApply: false });
-    expect(updateStatus({ ready: false, sessionActive: false, home: true, pendingWrites: 0 })).toEqual(busy);
+    expect(updateStatus({ ready: true, sessionActive: false, home: true, pendingWrites: 0, saveFailed: false })).toEqual(idle);
+    expect(updateStatus({ ready: true, sessionActive: true, home: true, pendingWrites: 0, saveFailed: false })).toEqual(busy);
+    expect(updateStatus({ ready: true, sessionActive: false, home: false, pendingWrites: 0, saveFailed: false })).toEqual({ canCheck: true, canApply: false });
+    expect(updateStatus({ ready: true, sessionActive: false, home: true, pendingWrites: 1, saveFailed: false })).toEqual({ canCheck: true, canApply: false });
+    expect(updateStatus({ ready: false, sessionActive: false, home: true, pendingWrites: 0, saveFailed: false })).toEqual(busy);
+  });
+
+  test('laddar aldrig om efter ett misslyckat sparande, så att osparad data kan exporteras', () => {
+    expect(updateStatus({ ready: true, sessionActive: false, home: true, pendingWrites: 0, saveFailed: true })).toEqual({ canCheck: true, canApply: false });
   });
 });
 

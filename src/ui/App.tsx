@@ -124,9 +124,9 @@ export function App(props: { store: Store; updater: Updater }): JSX.Element {
 
   useEffect(() => {
     updater.status(
-      updateStatus({ ready: loadState === 'ready', sessionActive: active !== null, home: view === 'home', pendingWrites }),
+      updateStatus({ ready: loadState === 'ready', sessionActive: active !== null, home: view === 'home', pendingWrites, saveFailed }),
     );
-  }, [loadState, active === null, view, pendingWrites]);
+  }, [loadState, active === null, view, pendingWrites, saveFailed]);
 
   useEffect(() => () => updater.status({ canCheck: false, canApply: false }), []);
 

@@ -15,9 +15,15 @@ export interface Updater {
   foreground(): void;
 }
 
-export function updateStatus(app: { ready: boolean; sessionActive: boolean; home: boolean; pendingWrites: number }): UpdateStatus {
+export function updateStatus(app: {
+  ready: boolean;
+  sessionActive: boolean;
+  home: boolean;
+  pendingWrites: number;
+  saveFailed: boolean;
+}): UpdateStatus {
   const canCheck: boolean = app.ready && !app.sessionActive;
-  return { canCheck, canApply: canCheck && app.home && app.pendingWrites === 0 };
+  return { canCheck, canApply: canCheck && app.home && app.pendingWrites === 0 && !app.saveFailed };
 }
 
 export function createUpdater(deps: { apply: () => Promise<void>; reload: () => void }): Updater {
