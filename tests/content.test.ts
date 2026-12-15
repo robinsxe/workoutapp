@@ -130,6 +130,53 @@ test('program som pekar på okänt pass rapporteras', () => {
   expect(errors).toContainEqual(expect.stringContaining('s99'));
 });
 
+test('emom där minuterna inte går jämnt ut på rörelserna rapporteras', () => {
+  const errors = mutated((c) => {
+    c.sessions[1]!.blocks.push({ kind: 'emom', minutes: 7, items: [{ chainId: 'pull', reps: 6 }, { chainId: 'squat', reps: 10 }] });
+  });
+  expect(errors).toContainEqual(expect.stringContaining('EMOM på 7 min'));
+});
+
+test('intervall där rundorna inte går jämnt ut på rörelserna rapporteras', () => {
+  const errors = mutated((c) => {
+    c.sessions[2]!.blocks.push({ kind: 'interval', workSec: 20, restSec: 10, rounds: 7, items: [{ chainId: 'pull' }, { chainId: 'squat' }] });
+  });
+  expect(errors).toContainEqual(expect.stringContaining('7 rundor'));
+});
+
+test('wod med fler än tre rörelser rapporteras', () => {
+  const errors = mutated((c) => {
+    c.sessions[0]!.blocks.push({
+      kind: 'amrap',
+      minutes: 10,
+      items: ['squat', 'pull', 'burpee', 'goblet-squat'].map((chainId: string) => ({ chainId, reps: 5 })),
+    });
+  });
+  expect(errors).toContainEqual(expect.stringContaining('4 rörelser'));
+});
+
+test('styrka utan tidigare startmätning rapporteras', () => {
+  const errors = mutated((c) => {
+    c.sessions[0]!.blocks[1] = { kind: 'strength', movementId: 'goblet-squat', sets: 4, reps: 8, restSec: 90, calibrate: false };
+  });
+  expect(errors).toContainEqual(expect.stringContaining('utan startmätning'));
+});
+
+test('startmätning efter att lyftet redan körts rapporteras', () => {
+  const errors = mutated((c) => {
+    c.sessions[2]!.blocks[1] = { kind: 'strength', movementId: 'goblet-squat', sets: 5, reps: 5, restSec: 90, calibrate: true };
+  });
+  expect(errors).toContainEqual(expect.stringContaining('redan körts'));
+});
+
+test('startmätningens ordning följer programmet, inte passlistan', () => {
+  const errors = mutated((c) => {
+    c.program.sessionIds = ['s3', 's1', 's2'];
+  });
+  expect(errors).toContainEqual(expect.stringContaining('utan startmätning'));
+  expect(errors).toContainEqual(expect.stringContaining('redan körts'));
+});
+
 test('movementFor klämmer nivån till kedjans längd', () =>
   expect(movementFor(content, 'pull', 99).id).toBe('ring-row'));
 
