@@ -10,6 +10,16 @@ const squatFrames: Keyframe[] = [
   { dur: 0.25, pose: squatBottom },
 ];
 
+const gobletTop: Pose = { ...squatTop, hand: [20, 146] };
+const gobletBottom: Pose = { ...squatBottom, hand: [21, 75] };
+
+const gobletFrames: Keyframe[] = [
+  { dur: 1.0, pose: gobletTop },
+  { dur: 0.4, pose: gobletTop },
+  { dur: 1.2, pose: gobletBottom },
+  { dur: 0.25, pose: gobletBottom },
+];
+
 export const conditioningMovements: Movement[] = [
   {
     id: 'air-squat',
@@ -25,7 +35,8 @@ export const conditioningMovements: Movement[] = [
     name: 'Goblet squat',
     load: { stepKg: 4, minKg: 8, wodKg: [12, 16] },
     elbow: -1,
-    frames: squatFrames,
+    frames: gobletFrames,
+    props: [{ kind: 'kettlebell', on: 'chest' }],
     cue: 'Kettlebellen mot bröstet, armbågarna innanför knäna',
     scalingNote: 'Lättare: lägre vikt eller djup till parallellt. Svårare: tyngre kettlebell och paus i botten.',
   },

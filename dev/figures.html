@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Figurer</title>
+    <style>
+      body { margin: 0; padding: 16px; background: #0e1116; color: #e6e9ef; font-family: system-ui, sans-serif; }
+      .movement { border-top: 1px solid #2a313c; padding: 12px 0 16px; }
+      .movement h2 { margin: 0 0 8px; font-size: 20px; font-weight: 600; }
+      .movement h2 span { color: #8b93a1; font-weight: 400; font-size: 15px; margin-left: 8px; }
+      .row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+      .live { width: 340px; background: #151a21; border: 1px solid #5eead4; border-radius: 6px; }
+      .still { width: 250px; background: #151a21; border-radius: 6px; }
+      .still p, .live p { margin: 0; padding: 2px 6px; font-size: 13px; color: #8b93a1; }
+      .missing { color: #f0b429; font-size: 18px; }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="./figures.tsx"></script>
+  </body>
+</html>
